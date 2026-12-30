@@ -1,0 +1,43 @@
+{
+  "name": "attune",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "scripts": {
+    "dev": "vite",
+    "web": "vite",
+    "build": "vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "bun test src",
+    "sync": "bun run build && cap sync android",
+    "android": "bun run sync && cap run android --no-sync",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "svelte": "^5.0.0",
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/preferences": "^8.0.0",
+    "@capacitor/haptics": "^8.0.0",
+    "@aparajita/capacitor-secure-storage": "^8.0.0",
+    "@lucide/svelte": "latest",
+    "@fontsource-variable/nunito": "latest",
+    "@fontsource-variable/fraunces": "latest",
+    "marked": "^18.4.5",
+    "date-fns": "^4.1.0",
+    "zustand": "^5.0.0"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0",
+    "@sveltejs/vite-plugin-svelte": "^6.0.0",
+    "@capacitor/cli": "^8.0.0",
+    "svelte-check": "^4.0.0",
+    "typescript": "~5.9.3",
+    "@types/bun": "latest",
+    "prettier": "^3.5.0",
+    "prettier-plugin-svelte": "^3.4.0",
+    "playwright": "^1.55.0"
+  }
+}

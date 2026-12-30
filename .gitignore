@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.preview/
+.env*
+*.log
+*.jks
+*.keystore
+*.apk
+*.aab
+local.properties
