@@ -1,0 +1,171 @@
+<script lang="ts">
+  import { data, today } from "./lib/state";
+  import { shiftIso } from "./lib/cycleEngine";
+  import { ArrowRight, ChevronLeft } from "@lucide/svelte";
+  import Face from "./Face.svelte";
+  let { restore }: { restore: () => void } = $props();
+  let step = $state(0),
+    name = $state(""),
+    start = $state(""),
+    end = $state(""),
+    status = $state(""),
+    length = $state(28),
+    regular = $state(""),
+    unknown = $state(false);
+  function next() {
+    if (step === 0) {
+      if (name.trim()) step++;
+      return;
+    }
+    if (step === 1) {
+      step = unknown ? 3 : 2;
+      return;
+    }
+    if (step === 2) {
+      step++;
+      return;
+    }
+    $data.completeOnboarding({
+      name,
+      lastStartDate: unknown ? undefined : start,
+      lastEndDate: status === "Ended" && !unknown ? end : undefined,
+      unknownEnd: status === "Not sure",
+      periodLength: 5,
+      cycleLength: length,
+      irregularMarked: regular !== "Regular",
+    });
+  }
+</script>
+
+<div class="setup stack">
+  <div class="row">
+    {#if step}<button
+        class="icon"
+        aria-label="Back"
+        onclick={() => (step = step === 3 && unknown ? 1 : step - 1)}
+        ><ChevronLeft /></button
+      >{:else}<h2>Attune</h2>{/if}<small>Step {step + 1} of 4</small>
+  </div>
+  <progress value={step + 1} max="4"></progress>
+  <Face big color={["#ff9d8c", "#87decc", "#ffd477", "#b5afff"][step]} />
+  <form
+    class="stack"
+    onsubmit={(e) => {
+      e.preventDefault();
+      next();
+    }}
+  >
+    {#if step === 0}
+      <h1>Be there for her.</h1>
+      <p>
+        Track dates and check in together. Only save what she’s happy to share.
+      </p>
+      <label
+        >Her name or nickname<input
+          required
+          maxlength="40"
+          bind:value={name}
+          placeholder="Name"
+          autocomplete="off"
+        /></label
+      >
+    {:else if step === 1}
+      <h1>When did it start?</h1>
+      <label
+        >First day of her last period<input
+          type="date"
+          max={$today}
+          required={!unknown}
+          bind:value={start}
+          onchange={() => (unknown = false)}
+        /></label
+      >
+      <div class="chips">
+        {#each ["Today", "Yesterday", "Not sure"] as label, i}<button
+            type="button"
+            class={{
+              chosen: i === 2 ? unknown : start === shiftIso($today, -i),
+            }}
+            onclick={() => {
+              unknown = i === 2;
+              start = unknown ? "" : shiftIso($today, -i);
+            }}>{label}</button
+          >{/each}
+      </div>
+    {:else if step === 2}
+      <h1>Is she still bleeding?</h1>
+      {#each ["Still bleeding", "Ended", "Not sure"] as choice}<button
+          type="button"
+          class={{ chosen: status === choice }}
+          onclick={() => (status = choice)}>{choice}</button
+        >{/each}
+      {#if status === "Ended"}<label
+          >Last day of bleeding<input
+            type="date"
+            min={start}
+            max={$today}
+            required
+            bind:value={end}
+          /></label
+        >{/if}
+    {:else}
+      <h1>Is her cycle regular?</h1>
+      <div class="chips">
+        {#each ["Regular", "Irregular", "Not sure"] as choice}<button
+            type="button"
+            class={{ chosen: regular === choice }}
+            onclick={() => (regular = choice)}>{choice}</button
+          >{/each}
+      </div>
+      <label
+        >Typical cycle length in days<input
+          type="number"
+          min="18"
+          max="60"
+          required
+          bind:value={length}
+        /></label
+      ><small
+        >Estimates can shift. Never use these dates for contraception.</small
+      >
+    {/if}
+    <button
+      class="primary"
+      disabled={step === 0
+        ? !name.trim()
+        : step === 2
+          ? !status
+          : step === 3
+            ? !regular
+            : false}
+      >{step === 3
+        ? unknown
+          ? "Finish setup"
+          : "Show predictions"
+        : "Continue"}
+      <ArrowRight size={18} /></button
+    >
+  </form>
+  {#if !step}<button class="link" onclick={restore}>Restore a backup</button
+    >{/if}
+</div>
+
+<style>
+  .setup {
+    height: 100%;
+    overflow: auto;
+    padding: calc(var(--top) + 20px) 24px calc(var(--bottom) + 24px);
+    text-align: center;
+  }
+  .setup h1 {
+    font-size: clamp(36px, 9vw, 46px);
+  }
+  progress {
+    width: 100%;
+    height: 6px;
+    accent-color: var(--ink);
+  }
+  label {
+    text-align: left;
+  }
+</style>
