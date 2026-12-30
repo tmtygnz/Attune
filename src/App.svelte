@@ -1,1 +1,131 @@
-<h1>Attune</h1>
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { App as NativeApp } from "@capacitor/app";
+  import { Capacitor } from "@capacitor/core";
+  import {
+    Sun,
+    CalendarDays,
+    Heart,
+    MessageCircle,
+    SlidersHorizontal,
+    ChevronLeft,
+  } from "@lucide/svelte";
+  import { data, touch } from "./lib/state";
+  import Setup from "./Setup.svelte";
+  import Today from "./Today.svelte";
+  import Cycle from "./Cycle.svelte";
+  import Care from "./Care.svelte";
+  import Guide from "./Guide.svelte";
+  import Settings from "./Settings.svelte";
+  import History from "./History.svelte";
+  import "./base.css";
+  const tabs = [
+    ["Today", Sun],
+    ["Next", CalendarDays],
+    ["Care", Heart],
+    ["Guide", MessageCircle],
+  ] as const;
+  let tab = $state(0),
+    sub = $state(""),
+    historyDate = $state(""),
+    main = $state<HTMLElement>();
+  function go(i: number) {
+    touch();
+    tab = i;
+    sub = "";
+    main?.scrollTo(0, 0);
+  }
+  function open(page: string, date = "") {
+    sub = page;
+    historyDate = date;
+    main?.scrollTo(0, 0);
+  }
+  function back() {
+    const modal = document.querySelector("dialog[open]");
+    if (modal) {
+      modal.dispatchEvent(new Event("cancel"));
+      return;
+    }
+    if (sub) open("");
+    else if (tab) go(0);
+    else if (Capacitor.isNativePlatform()) void NativeApp.minimizeApp();
+  }
+  onMount(() => {
+    void $data.hydrate();
+    if (Capacitor.getPlatform() === "android") {
+      const handle = NativeApp.addListener("backButton", back);
+      return () => {
+        void handle.then((h) => h.remove());
+      };
+    }
+  });
+  $effect(() => {
+    document.documentElement.dataset.theme = $data.theme;
+    document
+      .querySelector("meta[name=theme-color]")
+      ?.setAttribute("content", $data.theme === "dark" ? "#10121d" : "#f6f7fb");
+  });
+</script>
+
+<div class="shell">
+  {#if $data.loadFailed}<div class="card">
+      Couldn’t read local records.<button onclick={$data.hydrate}
+        >Try again</button
+      >
+    </div>
+  {:else if !$data.hydrated}<h1>Attune</h1>
+  {:else if !$data.settings.onboarded && !sub}<Setup
+      restore={() => open("Restore")}
+    />
+  {:else}
+    <header class="row">
+      {#if sub}<button class="icon" aria-label="Back" onclick={back}
+          ><ChevronLeft /></button
+        >{/if}
+      <h1>
+        {sub ||
+          ["Today", "Cycle", "Care for " + $data.settings.name, "Guide"][tab]}
+      </h1>
+      {#if !sub}<button
+          class="icon"
+          aria-label="Settings"
+          onclick={() => open("Settings")}
+          ><SlidersHorizontal size={21} /></button
+        >{/if}
+    </header>
+    {#if $data.saveStatus === "error"}<button onclick={$data.retry}
+        >Couldn’t save. Tap to retry.</button
+      >{/if}
+    <main bind:this={main} class={{ chat: tab === 3 && !sub }}>
+      {#if sub === "Settings" || sub === "Restore"}<Settings
+          restoreOnly={sub === "Restore"}
+          finish={() => go(0)}
+        />
+      {:else if sub === "Past periods"}<History initial={historyDate} />
+      {:else if tab === 0}<Today history={() => open("Past periods")} />
+      {:else if tab === 1}<Cycle
+          history={(date = "") => open("Past periods", date)}
+        />
+      {:else if tab === 2}<Care />
+      {:else}<Guide settings={() => open("Settings")} />{/if}
+    </main>
+    {#if $data.settings.onboarded}
+      <nav aria-label="Main">
+        <div class="rail">
+          <div
+            class="highlight"
+            style:transform={"translateX(" + tab * 100 + "%)"}
+          ></div>
+          {#each tabs as [label, Icon], i}<button
+              aria-current={tab === i ? "page" : undefined}
+              onclick={() => go(i)}
+              ><Icon
+                size={22}
+                strokeWidth={tab === i ? 2.5 : 1.8}
+              />{label}</button
+            >{/each}
+        </div>
+      </nav>
+    {/if}
+  {/if}
+</div>
