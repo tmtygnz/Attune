@@ -104,7 +104,38 @@
   }
   progress {
     width: 100%;
-    accent-color: var(--accent);
+    height: 9px;
+    appearance: none;
+    border: none;
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(--soft);
+  }
+  progress::-webkit-progress-bar {
+    background: var(--soft);
+  }
+  progress::-webkit-progress-value {
+    background: var(--accent);
+    border-radius: 8px;
+    transition: width 0.28s ease;
+  }
+  progress::-moz-progress-bar {
+    background: var(--accent);
+  }
+  .task[aria-pressed="true"] span {
+    background: var(--accent);
+    color: var(--card);
+    border-color: transparent;
+    animation: check 0.24s ease-out;
+  }
+  @keyframes check {
+    50% {
+      transform: scale(1.12);
+    }
+  }
+  .card .row + .row {
+    border-top: 1px solid var(--soft);
+    padding-top: 6px;
   }
   .card strong {
     min-width: 90px;

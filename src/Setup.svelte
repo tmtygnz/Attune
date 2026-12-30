@@ -2,7 +2,7 @@
   import { data, today } from "./lib/state";
   import { shiftIso } from "./lib/cycleEngine";
   import { ArrowRight, ChevronLeft } from "@lucide/svelte";
-  import Face from "./Face.svelte";
+  import Shape from "./Shape.svelte";
   let { restore }: { restore: () => void } = $props();
   let step = $state(0),
     name = $state(""),
@@ -46,8 +46,17 @@
         ><ChevronLeft /></button
       >{:else}<h2>Attune</h2>{/if}<small>Step {step + 1} of 4</small>
   </div>
-  <progress value={step + 1} max="4"></progress>
-  <Face big color={["#ff9d8c", "#87decc", "#ffd477", "#b5afff"][step]} />
+  <div class="steps" aria-hidden="true">
+    {#each [0, 1, 2, 3] as i}<i class={{ reached: i <= step }}></i>{/each}
+  </div>
+  <div class={["garden", { compact: step > 0 }]}>
+    {#each ["menstrual", "ovulation", "luteal", "follicular"] as phase, i}<div
+        class="petal"
+        style:--n={i}
+      >
+        <Shape phase={phase as import("./constants/theme").Phase} />
+      </div>{/each}
+  </div>
   <form
     class="stack"
     onsubmit={(e) => {
@@ -155,15 +164,63 @@
     height: 100%;
     overflow: auto;
     padding: calc(var(--top) + 20px) 24px calc(var(--bottom) + 24px);
-    text-align: center;
+    text-align: left;
   }
   .setup h1 {
     font-size: clamp(36px, 9vw, 46px);
   }
-  progress {
-    width: 100%;
+
+  .steps {
+    display: flex;
+    gap: 6px;
+  }
+  .steps i {
+    flex: 1;
+    border-radius: 5px;
     height: 6px;
-    accent-color: var(--ink);
+    background: var(--soft);
+  }
+  .steps i.reached {
+    background: var(--ink);
+  }
+  .garden {
+    width: min(100%, 38dvh);
+    aspect-ratio: 1.48;
+    margin: 8px auto;
+    position: relative;
+    flex: none;
+    transition: width 0.3s ease;
+  }
+  .compact {
+    width: min(55%, 22dvh);
+  }
+  .petal {
+    position: absolute;
+    width: 45%;
+    animation: pop 0.36s cubic-bezier(0.2, 0.9, 0.28, 1.25) backwards;
+    animation-delay: calc(var(--n) * 48ms);
+  }
+  .petal:nth-child(2) {
+    right: 0;
+    width: 41%;
+    top: 7%;
+  }
+  .petal:nth-child(3) {
+    bottom: 0;
+    left: 16%;
+    width: 36%;
+    rotate: 25deg;
+  }
+  .petal:nth-child(4) {
+    bottom: -2%;
+    right: 9%;
+    width: 41%;
+  }
+  @keyframes pop {
+    from {
+      transform: translateY(12px) scale(0.84) rotate(-8deg);
+      opacity: 0.72;
+    }
   }
   label {
     text-align: left;

@@ -1,14 +1,14 @@
 :root {
   font:
-    600 16px/1.4 "Nunito Variable",
+    500 16px/1.42 "Figtree Variable",
     sans-serif;
   color-scheme: light;
-  --ink: #151924;
+  --ink: #101014;
   --muted: #556075;
-  --bg: #f6f7fb;
+  --bg: #f2f2f7;
   --card: #fff;
   --soft: #e6eaf4;
-  --accent: #274fc4;
+  --accent: #145cc7;
   --danger: #a83428;
   --top: max(env(safe-area-inset-top), var(--safe-area-inset-top, 0px));
   --bottom: max(
@@ -16,20 +16,16 @@
     env(safe-area-inset-bottom),
     var(--safe-area-inset-bottom, 0px)
   );
-  --sky: #cbdfff;
-  --sun: #fff0c1;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #10121d;
+  --bg: #050506;
   --ink: #f6f7ff;
-  --card: #1d2130;
+  --card: #1c1c1f;
   --muted: #babed2;
-  --soft: #30364a;
-  --accent: #a8c8ff;
+  --soft: #2b2b30;
+  --accent: #74b7ff;
   --danger: #ffaea1;
-  --sky: #19395f;
-  --sun: #42355e;
 }
 * {
   box-sizing: border-box;
@@ -55,23 +51,21 @@ body {
   position: relative;
   display: flex;
   flex-direction: column;
-  background:
-    radial-gradient(ellipse 70% 27% at 72% 0, var(--sun), transparent),
-    linear-gradient(var(--sky), transparent 340px);
+  background: var(--bg);
 }
 header {
   padding: calc(var(--top) + 8px) 18px 6px;
 }
 h1,
 h2 {
-  font-family: "Fraunces Variable", serif;
-  font-weight: 550;
+  font-family: "Figtree Variable", sans-serif;
+  font-weight: 750;
   letter-spacing: -0.035em;
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
 h1 {
-  font-size: 30px;
+  font-size: 33px;
   flex: 1;
 }
 h2 {
@@ -88,13 +82,13 @@ small,
 }
 strong,
 b {
-  font-weight: 850;
+  font-weight: 780;
 }
 main {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 10px 16px calc(var(--bottom) + 104px);
+  padding: 10px 18px calc(var(--bottom) + 104px);
   scrollbar-width: none;
 }
 main.chat {
@@ -125,12 +119,12 @@ label {
 .card {
   background: var(--card);
   padding: 18px;
-  border-radius: 24px;
+  border-radius: 17px;
   gap: 10px;
 }
 label {
   gap: 6px;
-  font-weight: 800;
+  font-weight: 700;
 }
 button,
 input,
@@ -142,7 +136,7 @@ select,
   min-width: 0;
   max-width: 100%;
   border: 0;
-  border-radius: 16px;
+  border-radius: 14px;
   min-height: 46px;
   padding: 10px 15px;
   background: var(--card);
@@ -151,7 +145,7 @@ input,
 textarea,
 select {
   width: 100%;
-  font-weight: 600;
+  font-weight: 500;
 }
 .card :is(input, textarea, select),
 dialog :is(input, textarea) {
@@ -159,7 +153,7 @@ dialog :is(input, textarea) {
 }
 button,
 .button {
-  font-weight: 800;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -167,7 +161,7 @@ button,
   text-decoration: none;
   cursor: pointer;
   transition: transform 0.13s;
-  border-radius: 28px;
+  border-radius: 15px;
   overflow-wrap: anywhere;
 }
 button:active {
@@ -331,4 +325,50 @@ small,
 span,
 strong {
   overflow-wrap: anywhere;
+}
+
+main > .stack,
+.messages {
+  animation: page-in 0.23s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes page-in {
+  from {
+    opacity: 0.4;
+    transform: translateY(5px);
+  }
+}
+.chips button.chosen {
+  animation: select 0.2s ease-out;
+}
+@keyframes select {
+  from {
+    transform: scale(0.94);
+  }
+}
+@media (max-width: 350px) {
+  main {
+    padding-inline: 12px;
+  }
+  header {
+    padding-inline: 14px;
+  }
+}
+
+main:not(.chat) {
+  mask-image: linear-gradient(
+    black calc(100% - var(--bottom) - 74px),
+    transparent calc(100% - var(--bottom) - 30px)
+  );
+}
+@media (max-height: 740px) {
+  header {
+    padding-top: calc(var(--top) + 4px);
+    padding-bottom: 0;
+  }
+  h1 {
+    font-size: 28px;
+  }
+  main {
+    padding-top: 6px;
+  }
 }

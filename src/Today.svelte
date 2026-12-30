@@ -5,10 +5,10 @@
   import { formatShort, shiftIso, diffDays } from "./lib/cycleEngine";
   import { moodTag, moods, symptoms, minimumRatings } from "./lib/timeline";
   import { PHASE_META } from "./constants/theme";
-  import { PHASE_COLORS, PHASE_KEY } from "./constants/palette";
+  import { PHASE_KEY } from "./constants/palette";
   import { PH } from "./content";
   import Chart from "./Chart.svelte";
-  import Face from "./Face.svelte";
+  import Ring from "./Ring.svelte";
   import Sheet from "./Sheet.svelte";
   let { history }: { history: () => void } = $props();
   let focus = $state(""),
@@ -44,33 +44,30 @@
 
 <div class="stack">
   {#if last}
-    <div
-      class="hero stack"
-      style:--phase={phase ? PHASE_COLORS[phase] : "var(--soft)"}
-    >
+    <div class="hero stack">
       <div class="row summary">
-        <div>
-          <small
-            >{$data.settings.name} · {format(
-              parseISO(date),
-              "EEE, MMM d, yyyy",
-            )}</small
-          >
-          <div class="day">{d.cycleDay ? "Day " + d.cycleDay : "No data"}</div>
-          <strong
-            >{phase
-              ? PHASE_META[phase].label +
-                (d.confirmed ? " · Logged" : " · Estimated")
-              : "Before first record"}</strong
-          >
-        </div>
-        {#if phase}<Face color={PHASE_COLORS[phase]} />{/if}
+        <strong>{$data.settings.name}</strong><span
+          >{format(parseISO(date), "EEE, MMM d, yyyy")}</span
+        >
       </div>
-      <Chart bind:date={() => date, (v) => (focus = v === $today ? "" : v)} />
-      <small class="note"
-        >◆ Symptoms · Hollow marks are estimates.<br />Hormones are
-        illustrative.</small
-      >
+      {#if phase}
+        <Ring
+          {date}
+          select={(iso) => (focus = iso === $today ? "" : iso)}
+          tip={() => (modal = "Care tip")}
+        />
+        <small class="hint"
+          >{d.confirmed ? "Logged" : "Estimated"} · Drag the ring or tap the shape
+          for a tip</small
+        >
+      {:else}<h2>Before first record</h2>{/if}
+      <div class="graph">
+        <Chart bind:date={() => date, (v) => (focus = v === $today ? "" : v)} />
+        <small class="note"
+          >◆ Symptoms · Hollow marks are estimates.<br />Hormones are
+          illustrative.</small
+        >
+      </div>
       <button
         class="primary"
         onclick={() => {
@@ -162,7 +159,11 @@
 </div>
 {#if modal}
   <Sheet title={modal} close={() => (modal = "")}>
-    {#if modal === "Daily check-in"}
+    {#if modal === "Care tip" && phase}
+      <h2>{d.advice ?? PH[PHASE_KEY[phase]][3]}</h2>
+      <p>{PHASE_META[phase].partner.gesture}</p>
+      <button class="primary" onclick={() => (modal = "")}>Done</button>
+    {:else if modal === "Daily check-in"}
       <p>Only record what she shared. Tap again to clear.</p>
       <strong>How did she feel?</strong>
       <div class="chips">
@@ -235,24 +236,32 @@
 
 <style>
   .hero {
-    background: color-mix(in srgb, var(--phase) 17%, transparent);
-    padding: 16px 0 12px;
-    border-radius: 29px;
-    gap: 10px;
+    gap: 9px;
   }
-  .summary,
-  .note {
-    padding: 0 16px;
+  .summary {
+    font-size: 16px;
     overflow-wrap: anywhere;
   }
-  .day {
-    font-size: 38px;
-    letter-spacing: -0.05em;
-    font-weight: 950;
-    line-height: 1.2;
+  .summary span {
+    color: var(--muted);
+    flex: none;
+    font-size: 15px;
   }
-  .hero button {
-    margin: 0 12px;
+  .hint {
+    text-align: center;
+    font-size: 13px;
+  }
+  .graph {
+    background: var(--card);
+    border-radius: 19px;
+    padding: 8px 0 11px;
+    overflow: hidden;
+  }
+  .note {
+    display: block;
+    font-size: 13px;
+    line-height: 1.35;
+    padding: 6px 14px 0;
   }
   .log button {
     padding-inline: 10px;
@@ -260,5 +269,22 @@
   }
   .log .primary {
     flex: 1;
+  }
+  @media (max-height: 740px) {
+    .hero {
+      gap: 6px;
+    }
+    .graph {
+      padding: 4px 0 7px;
+    }
+    .hero .primary {
+      min-height: 46px;
+    }
+    .note {
+      font-size: 12px;
+    }
+    .hint {
+      font-size: 12px;
+    }
   }
 </style>

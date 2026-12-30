@@ -207,7 +207,7 @@
     direction: ltr;
   }
   .run {
-    height: 181px;
+    height: 149px;
     position: relative;
     overflow: hidden;
   }
@@ -217,14 +217,16 @@
     top: 0;
   }
   svg {
+    transform-origin: top;
+    transform: scaleY(0.82);
     position: absolute;
-    top: 56px;
+    top: 47px;
     pointer-events: none;
   }
   .plot button {
     flex: none;
     width: 46px;
-    height: 180px;
+    height: 148px;
     display: block;
     text-align: center;
     background: none;
@@ -243,22 +245,22 @@
   .plot i {
     position: absolute;
     height: 16px;
-    bottom: 124px;
+    bottom: 101px;
     width: 5px;
     left: 20.5px;
     border-radius: 8px;
     transition: height 0.14s;
   }
   .plot .active i {
-    height: 26px;
+    height: 22px;
   }
   .cursor {
     position: absolute;
     pointer-events: none;
-    top: 56px;
+    top: 47px;
     left: calc(50% - 1px);
     width: 2px;
-    height: 117px;
+    height: 96px;
     background: var(--ink);
     opacity: 0.56;
   }

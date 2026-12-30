@@ -3,10 +3,10 @@ import type { Phase } from "./theme";
 export type AppThemeMode = "light" | "dark";
 
 export const PHASE_COLORS: Record<Phase, string> = {
-  menstrual: "#FF9785",
-  follicular: "#83D9CA",
-  ovulation: "#FFD36D",
-  luteal: "#AAAFFF",
+  menstrual: "#FF655B",
+  follicular: "#42D99C",
+  ovulation: "#FFD347",
+  luteal: "#80AAFF",
 };
 
 export const PHASE_KEY: Record<Phase, "p" | "f" | "o" | "l"> = {

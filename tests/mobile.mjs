@@ -18,7 +18,7 @@ page.on("pageerror", (e) => {
 page.setDefaultTimeout(3500);
 mkdirSync(".preview", { recursive: true });
 const shot = async (name) => {
-  await page.waitForTimeout(350);
+  await page.waitForTimeout(name === "setup" ? 1150 : 450);
   await page.screenshot({ path: ".preview/" + name + ".png" });
 };
 const click = (name) =>
@@ -58,7 +58,27 @@ try {
   await text("How she might feel").waitFor();
   await shot("future");
   await click("Back to today");
-  await page.mouse.move(185, 270);
+  await click("Show a care tip");
+  await page.getByRole("dialog", { name: "Care tip" }).waitFor();
+  await click("Done");
+  const ring = page.getByRole("slider", { name: "Cycle day" });
+  const box = await ring.boundingBox();
+  assert.ok(box);
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.05);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.95, box.y + box.height * 0.5, {
+    steps: 10,
+  });
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  assert.equal(await ring.getAttribute("aria-valuenow"), "8");
+  await shot("ring");
+  assert.equal(
+    await page.locator(".plot button.active").innerText(),
+    String(new Date(new Date().setDate(new Date().getDate() + 6)).getDate()),
+  );
+  await click("Back to today");
+  await page.locator(".railbox").hover();
   await page.mouse.wheel(460, 0);
   await page.waitForTimeout(600);
   await text("Back to today").waitFor();

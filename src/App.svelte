@@ -10,7 +10,8 @@
     SlidersHorizontal,
     ChevronLeft,
   } from "@lucide/svelte";
-  import { data, touch } from "./lib/state";
+  import Shape from "./Shape.svelte";
+  import { data, touch, today, timeline } from "./lib/state";
   import Setup from "./Setup.svelte";
   import Today from "./Today.svelte";
   import Cycle from "./Cycle.svelte";
@@ -68,7 +69,7 @@
     document.documentElement.dataset.theme = $data.theme;
     document
       .querySelector("meta[name=theme-color]")
-      ?.setAttribute("content", $data.theme === "dark" ? "#10121d" : "#f6f7fb");
+      ?.setAttribute("content", $data.theme === "dark" ? "#050506" : "#f2f2f7");
   });
 </script>
 
@@ -87,6 +88,9 @@
       {#if sub}<button class="icon" aria-label="Back" onclick={back}
           ><ChevronLeft /></button
         >{/if}
+      {#if !sub && tab === 2}<div style="width:42px;flex:none">
+          <Shape phase={$timeline($today).phase ?? "follicular"} />
+        </div>{/if}
       <h1>
         {sub ||
           ["Today", "Cycle", "Care for " + $data.settings.name, "Guide"][tab]}

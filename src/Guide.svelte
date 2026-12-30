@@ -273,7 +273,7 @@
   }
   .bubble :global(:is(h1, h2, h3)) {
     font:
-      850 19px "Nunito Variable",
+      850 19px "Figtree Variable",
       sans-serif;
   }
   .caption {
