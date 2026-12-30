@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { App as NativeApp } from "@capacitor/app";
-  import { Capacitor } from "@capacitor/core";
+  import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
   import {
     Sun,
     CalendarDays,
@@ -60,6 +60,11 @@
     }
   });
   $effect(() => {
+    if (Capacitor.getPlatform() === "android")
+      void SystemBars.setStyle({
+        style:
+          $data.theme === "dark" ? SystemBarsStyle.Dark : SystemBarsStyle.Light,
+      });
     document.documentElement.dataset.theme = $data.theme;
     document
       .querySelector("meta[name=theme-color]")
