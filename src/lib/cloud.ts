@@ -1,0 +1,238 @@
+import { parseData, snapshot } from "./backup";
+import { cycleStore, waitForSave } from "./storage";
+import { direction } from "./direction";
+import { saveAccess } from "./credentials";
+import { writable, get } from "svelte/store";
+
+const env = (import.meta as ImportMeta & { env: Record<string, string> }).env;
+const config = {
+  apiKey: env.VITE_FIREBASE_API_KEY,
+  projectId: env.VITE_FIREBASE_PROJECT_ID,
+  appId: env.VITE_FIREBASE_APP_ID,
+};
+export const configured = Object.values(config).every(Boolean);
+const marker = "attune.sync." + config.projectId;
+const status = {
+  email: "",
+  busy: false,
+  error: "",
+  conflict: false,
+  message: "",
+};
+export const cloud = writable({ ...status });
+export const imports = writable(0);
+let pending: string | undefined;
+let active = "";
+let timer: ReturnType<typeof setTimeout>;
+let generation = 0;
+
+async function init() {
+  const sdk = await import("./firebase");
+  const {
+    initializeApp,
+    initializeAuth,
+    indexedDBLocalPersistence,
+    getFirestore,
+  } = sdk;
+  const app = initializeApp(config);
+  const auth = initializeAuth(app, { persistence: indexedDBLocalPersistence });
+  await auth.authStateReady();
+  return { ...sdk, auth, db: getFirestore(app) };
+}
+let client: ReturnType<typeof init> | undefined;
+function connect() {
+  return (client ??= init());
+}
+function patch(s: Partial<typeof status>) {
+  cloud.update((v) => ({ ...v, ...s }));
+}
+function local() {
+  const data = cycleStore.getState();
+  return data.settings.onboarded
+    ? JSON.stringify({ version: 1, payload: snapshot(data) })
+    : "";
+}
+async function digest(raw: string) {
+  if (!raw) return "";
+  const bytes = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(raw),
+  );
+  return Array.from(new Uint8Array(bytes), (n) =>
+    n.toString(16).padStart(2, "0"),
+  ).join("");
+}
+function schedule() {
+  clearTimeout(timer);
+  timer = setTimeout(() => void sync(), 700);
+}
+function fail(e: unknown) {
+  const code = (e as { code?: string })?.code;
+  const messages: Record<string, string> = {
+    "auth/invalid-credential": "Check your email and password.",
+    "auth/email-already-in-use": "This email has an account. Try signing in.",
+    "auth/weak-password": "Choose a stronger password.",
+    "auth/too-many-requests": "Too many attempts. Please try later.",
+    "auth/invalid-email": "Enter a valid email address.",
+    "permission-denied": "Sync was denied. Check the Firestore rules.",
+  };
+  patch({
+    busy: false,
+    error:
+      messages[code ?? ""] ??
+      "Couldn’t connect. Your local records are safe. Check your connection and try again.",
+  });
+}
+export async function login(
+  email: string,
+  password: string,
+  mode: "create" | "login" | "reset",
+) {
+  if (!configured || get(cloud).busy || active) return;
+  const id = generation;
+  cloud.set({ ...status, busy: true });
+  try {
+    const {
+      auth,
+      sendPasswordResetEmail,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+    } = await connect();
+    if (id !== generation) return;
+    if (mode === "reset") {
+      await sendPasswordResetEmail(auth, email);
+      patch({ busy: false, message: "Check your inbox for a reset link." });
+      return;
+    }
+    const { user } = await (
+      mode === "create"
+        ? createUserWithEmailAndPassword
+        : signInWithEmailAndPassword
+    )(auth, email, password);
+    if (id !== generation) {
+      await auth.signOut();
+      return;
+    }
+    localStorage.setItem(marker, JSON.stringify({ uid: user.uid, base: null }));
+    active = user.uid;
+    patch({ email: user.email!, busy: false });
+    await sync();
+  } catch (e) {
+    fail(e);
+  }
+}
+export async function disconnect() {
+  generation++;
+  active = "";
+  pending = undefined;
+  clearTimeout(timer);
+  localStorage.removeItem(marker);
+  cloud.set({ ...status });
+  if (client) await (await client).auth.signOut();
+}
+export async function sync(choice?: "push" | "pull") {
+  const state = get(cloud);
+  if (!active || state.busy || (!choice && state.conflict)) return;
+  const id = generation,
+    uid = active;
+  const current = () => id === generation && uid === active;
+  patch({ busy: true, error: "", message: "" });
+  try {
+    const { db, auth, doc, runTransaction } = await connect();
+    const info = JSON.parse(localStorage.getItem(marker) ?? "null");
+    if (!current()) return;
+    if (info?.uid !== uid || auth.currentUser?.uid !== uid)
+      throw Error("Account changed");
+    const ref = doc(db, "users", uid);
+    const raw = local();
+    const hash = await digest(raw);
+    const result = await runTransaction(db, async (tx) => {
+      const remote = await tx.get(ref);
+      if (!current()) throw Error();
+      const other: string = remote.exists() ? remote.data().records : "";
+      if (remote.exists()) {
+        if (!other || typeof other !== "string")
+          throw Error("Invalid snapshot");
+        parseData(other, true);
+      }
+      const cloudHash = await digest(other);
+      const action =
+        choice && pending === cloudHash
+          ? choice
+          : direction(hash, cloudHash, info.base);
+      if (action === "push") {
+        if (!raw || !current()) throw Error();
+        parseData(raw, true);
+        tx.set(ref, { records: raw });
+      }
+      return { action, other, cloudHash };
+    });
+    if (!current()) return;
+    if (result.action === "conflict") {
+      pending = result.cloudHash;
+      patch({ conflict: true, busy: false });
+      return;
+    }
+    if (result.action === "pull") {
+      if (!result.other) throw Error();
+      if (info.base === null || choice) await saveAccess(false);
+      if (!current()) return;
+      if (local() !== raw) {
+        patch({ busy: false });
+        schedule();
+        return;
+      }
+      cycleStore.getState().restore(result.other);
+      imports.update((n) => n + 1);
+      await waitForSave();
+      if (!current()) return;
+    }
+    pending = undefined;
+    localStorage.setItem(
+      marker,
+      JSON.stringify({
+        uid,
+        base: result.action === "pull" ? result.cloudHash : hash,
+      }),
+    );
+    patch({
+      busy: false,
+      conflict: false,
+      message: local() ? "Synced" : "Finish setup to start syncing.",
+    });
+    if (local() !== (result.action === "pull" ? result.other : raw)) schedule();
+  } catch (e) {
+    if (current()) fail(e);
+  }
+}
+export async function startSync() {
+  if (!configured || cycleStore.getState().loadFailed) return;
+  cycleStore.subscribe((s, old) => {
+    if (active && s.saveStatus === "saved" && old.saveStatus !== "saved")
+      schedule();
+  });
+  window.addEventListener("online", () => void sync());
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) void sync();
+  });
+  setInterval(() => {
+    if (!document.hidden && navigator.onLine) void sync();
+  }, 60000);
+  try {
+    const saved = localStorage.getItem(marker);
+    if (!saved) return;
+    patch({ busy: true });
+    const { auth } = await connect();
+    if (localStorage.getItem(marker) !== saved) return;
+    const user = auth.currentUser;
+    if (!user || user.uid !== JSON.parse(saved).uid) {
+      patch({ busy: false, error: "Sign in again to resume sync." });
+      return;
+    }
+    active = user.uid;
+    patch({ email: user.email!, busy: false });
+    await sync();
+  } catch (e) {
+    fail(e);
+  }
+}

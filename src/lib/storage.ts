@@ -72,6 +72,11 @@ function makeId() {
 
 let revision = 0;
 let writes = Promise.resolve();
+export async function waitForSave() {
+  await writes;
+  if (cycleStore.getState().saveStatus === "error")
+    throw Error("Local save failed");
+}
 function persist() {
   const current = ++revision;
   const raw = JSON.stringify(snapshot(cycleStore.getState()));

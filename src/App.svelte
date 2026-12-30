@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {startSync} from "./lib/cloud";
   import { onMount } from "svelte";
   import { App as NativeApp } from "@capacitor/app";
   import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
@@ -53,7 +54,7 @@
     else if (Capacitor.isNativePlatform()) void NativeApp.minimizeApp();
   }
   onMount(() => {
-    void $data.hydrate();
+    void $data.hydrate().then(startSync);
     if (Capacitor.getPlatform() === "android") {
       const handle = NativeApp.addListener("backButton", back);
       return () => {

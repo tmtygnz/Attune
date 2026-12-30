@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import Account from "./Account.svelte";
+  import { disconnect, imports } from "./lib/cloud";
+  import { untrack } from "svelte";
   import { Capacitor } from "@capacitor/core";
   import { data } from "./lib/state";
   import { parseData, snapshot } from "./lib/backup";
@@ -21,8 +23,9 @@
     raw = $state(""),
     review = $state(""),
     error = $state("");
-  onMount(() => {
-    const s = $data.settings;
+  $effect(() => {
+    void $imports;
+    const s = untrack(() => $data.settings);
     name = s.name;
     length = s.defaultCycleLength;
     duration = s.defaultPeriodLength;
@@ -78,6 +81,7 @@
 
 <div class="stack">
   {#if !restoreOnly}
+    <Account />
     <label class="card switch-row"
       >Dark mode<input
         type="checkbox"
@@ -268,7 +272,8 @@
     {:else if modal === "Restore backup"}{@render importForm()}
     {:else}<p>
         Delete periods, check-ins, preferences and the OpenRouter key from this
-        device? Exported backups stay separate.
+        device? This signs you out. Cloud records and exported backups stay
+        separate.
       </p>
       <button class="secondary" onclick={() => (modal = "")}
         >Keep my data</button
@@ -280,6 +285,7 @@
           execute(async () => {
             await saveAccess(false);
             await storeKey(null);
+            await disconnect();
             $data.resetAllData();
             finish();
           })}>Yes, delete</button

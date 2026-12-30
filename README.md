@@ -50,3 +50,25 @@ Run bun run sync to rebuild and copy the site into Android. Local Android compil
 Periods and check-ins use Capacitor Preferences. The Android API key uses secure storage. The browser keeps its key in memory until reload. Configure the key in Settings. Enable Guide record access only with permission. Each request then includes recent periods, check-ins including custom entries, and a fresh forecast. Leaving Guide clears the conversation on this device. OpenRouter and model providers process sent messages separately.
 
 Phase and mood estimates are uncertain. Hormone curves are illustrative. Do not use forecasts for contraception.
+
+## Optional Firebase sync
+
+The default build works locally. To enable **Sign in to sync**, use a dedicated Firebase project and register a web app for both browser and Capacitor builds.
+
+1. Enable Email/Password in Firebase Authentication. Create a Cloud Firestore database in production mode.
+2. Publish the owner-only rules from `firestore.rules` before signing in. Use the Firebase console or run `firebase deploy --only firestore:rules --project YOUR_PROJECT_ID` from this folder. Review existing rules before replacing any shared configuration.
+3. Copy the public web app values into an ignored `.env.local` file. Never put a service account or admin credentials in the client.
+
+   ```dotenv
+   VITE_FIREBASE_API_KEY=
+   VITE_FIREBASE_PROJECT_ID=
+   VITE_FIREBASE_APP_ID=
+   ```
+4. Add the same three names and values under GitHub repository Settings → Secrets and variables → Actions → Variables for APK builds. Restart the dev server or rebuild. Use HTTPS or localhost.
+5. Test with sample records and two separate accounts. Confirm one account cannot read or write another account's document before entering private information.
+
+With permission, sign in on the first setup screen or in Settings. A new account syncs when setup finishes. A returning account can restore a saved profile without repeating setup. Each account has one versioned snapshot in `users/{uid}` containing profile, theme, periods, check-ins and care tasks. Predictions are recalculated locally. The snapshot is readable by project administrators and is not end-to-end encrypted. Keep it under 1 MB. Never include OpenRouter credentials, chat or record access in a backup.
+
+Sync runs after local saves, on reconnect, on return to the app and once a minute while visible. If both copies changed, choose one in Settings → Account & sync. Export a backup first. The copies are not merged. Sign-out leaves records on the device. Deleting device data signs out and leaves Firebase data intact. To remove a cloud copy, sign out on every device and delete the user's Firestore document separately.
+
+For the mocked integration test set the three build variables to dummy values (project ID `demo-attune`), run `bun run build --outDir .preview/firebase-test`, then `node tests/firebase.mjs`. The test intercepts all browser requests. It exercises the SDK and app, not deployed rules.

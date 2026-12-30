@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Account from "./Account.svelte";
   import DateField from "./DateField.svelte";
   import { data, today } from "./lib/state";
   import { shiftIso } from "./lib/cycleEngine";
@@ -152,7 +153,8 @@
       <ArrowRight size={18} /></button
     >
   </form>
-  {#if !step}<button class="link" onclick={restore}>Restore a backup</button
+  {#if !step}<Account setup /><button class="link" onclick={restore}
+      >Restore a backup</button
     >{/if}
 </div>
 
