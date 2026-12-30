@@ -1,0 +1,131 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync } from "node:fs";
+import path from "node:path";
+const browser = await chromium.launch(
+  process.platform === "win32" ? { channel: "msedge" } : {},
+);
+const page = await browser.newPage({
+  viewport: { width: 390, height: 844 },
+  hasTouch: true,
+  isMobile: true,
+});
+const errors = [];
+page.on("pageerror", (e) => {
+  errors.push(e.message);
+  console.error(e.message);
+});
+page.setDefaultTimeout(3500);
+mkdirSync(".preview", { recursive: true });
+const shot = async (name) => {
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: ".preview/" + name + ".png" });
+};
+const click = (name) =>
+  page.getByRole("button", { name, exact: true }).first().click();
+const label = (name) => page.getByLabel(name, { exact: true });
+const text = (s) => page.getByText(s, { exact: true }).first();
+let raw = "";
+try {
+  await page.route("http://localhost/**", (route) => {
+    const uri = new URL(route.request().url());
+    const file = path.resolve(
+      "dist",
+      uri.pathname === "/" ? "index.html" : uri.pathname.slice(1),
+    );
+    return file.startsWith(path.resolve("dist") + path.sep) && existsSync(file)
+      ? route.fulfill({ path: file })
+      : route.abort();
+  });
+  await page.goto("http://localhost/");
+  await label("Her name or nickname").fill("Mia");
+  await shot("setup");
+  await click("Continue");
+  await click("Yesterday");
+  await click("Continue");
+  await click("Still bleeding");
+  await click("Continue");
+  await click("Regular");
+  await click("Show predictions");
+  await click("Daily check-in");
+  await click("Good");
+  await click("Cramps");
+  await click("Done");
+  await shot("today");
+  await click("Predict the future");
+  await label("Choose a future date").fill("2030-08-15");
+  await click("See forecast");
+  await text("How she might feel").waitFor();
+  await shot("future");
+  await click("Back to today");
+  await page.mouse.move(185, 270);
+  await page.mouse.wheel(460, 0);
+  await page.waitForTimeout(600);
+  await text("Back to today").waitFor();
+  await shot("swipe");
+  await click("Next");
+  await shot("cycle");
+  await click("Trends");
+  await text("Cramps").waitFor();
+  await click("Care");
+  await label("A favorite activity").fill("Walk");
+  await click("Add activity");
+  await click("Walk");
+  await shot("care");
+  await click("Guide");
+  await click("Offline questions");
+  await label("Search questions").fill("cycle");
+  await click("Back to chat");
+  await click("Add OpenRouter key in Settings");
+  await label("OpenRouter API key").fill("sk-or-test");
+  await click("Save key");
+  await text("Key saved.").waitFor();
+  await label("Guide record access").click();
+  await page.waitForTimeout(200);
+  await label("Dark mode").click();
+  await click("Export backup");
+  raw = await label("Backup").inputValue();
+  assert.equal(JSON.parse(raw).payload.settings.name, "Mia");
+  assert.ok(!raw.includes("sk-or-test"));
+  await click("Close");
+  await click("Back");
+  await page.route("https://openrouter.ai/**", (r) => {
+    const body = r.request().postDataJSON();
+    assert.equal(body.model, "openrouter/free");
+    assert.ok(body.messages[1].content.includes("Cramps"));
+    return r.fulfill({
+      contentType: "text/event-stream",
+      body:
+        "data: " +
+        JSON.stringify({
+          choices: [{ delta: { content: "**Try this**\n\n- Ask first" } }],
+        }) +
+        "\n\ndata: [DONE]\n\n",
+    });
+  });
+  await label("Message Guide").fill("Ideas?");
+  await click("Send message");
+  await text("Try this").waitFor();
+  await shot("chat");
+  await page.setViewportSize({ width: 320, height: 680 });
+  await click("Today");
+  await shot("small");
+  await page.reload();
+  await text("Edit daily check-in").waitFor();
+  await click("Settings");
+  await click("Delete all data");
+  await click("Yes, delete");
+  await click("Restore a backup");
+  await label("Paste backup").fill(raw);
+  await click("Review backup");
+  await click("Replace records");
+  await text("Edit daily check-in").waitFor();
+  assert.deepEqual(errors, []);
+  console.log("Mobile flows passed");
+} catch (e) {
+  await shot("failure");
+  console.log((await page.innerText("body")).slice(0, 350));
+  throw e;
+} finally {
+  await browser.close();
+}
