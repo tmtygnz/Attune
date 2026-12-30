@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DateField from "./DateField.svelte";
   import { onMount } from "svelte";
   import { data, today } from "./lib/state";
   import { formatShort, type PeriodLog } from "./lib/cycleEngine";
@@ -86,22 +87,13 @@
         save();
       }}
     >
-      <label
-        >Start date<input
-          type="date"
-          max={$today}
-          required
-          bind:value={start}
-        /></label
-      >
-      <label
-        >End date (optional)<input
-          type="date"
-          min={start}
-          max={$today}
-          bind:value={end}
-        /></label
-      >
+      <DateField label="Start date" max={$today} required bind:value={start} />
+      <DateField
+        label="End date (optional)"
+        min={start}
+        max={$today}
+        bind:value={end}
+      />
       {#if !end}<label class="row"
           >End date unknown<input
             type="checkbox"

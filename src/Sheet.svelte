@@ -24,7 +24,7 @@
   <section class="stack">
     <div class="row">
       <h2>{title}</h2>
-      <button class="icon" aria-label="Close" onclick={close}><X /></button>
+      <button type="button" class="icon" aria-label="Close" onclick={close}><X /></button>
     </div>
     {@render children()}
   </section>

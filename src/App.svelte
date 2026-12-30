@@ -42,7 +42,7 @@
     main?.scrollTo(0, 0);
   }
   function back() {
-    const modal = document.querySelector("dialog[open]");
+    const modal = Array.from(document.querySelectorAll("dialog[open]")).at(-1);
     if (modal) {
       modal.dispatchEvent(new Event("cancel"));
       return;

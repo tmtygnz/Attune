@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DateField from "./DateField.svelte";
   import { data, today } from "./lib/state";
   import { shiftIso } from "./lib/cycleEngine";
   import { ArrowRight, ChevronLeft } from "@lucide/svelte";
@@ -80,15 +81,13 @@
       >
     {:else if step === 1}
       <h1>When did it start?</h1>
-      <label
-        >First day of her last period<input
-          type="date"
-          max={$today}
-          required={!unknown}
-          bind:value={start}
-          onchange={() => (unknown = false)}
-        /></label
-      >
+      <DateField
+        label="First day of her last period"
+        max={$today}
+        required={!unknown}
+        bind:value={start}
+        onchange={() => (unknown = false)}
+      />
       <div class="chips">
         {#each ["Today", "Yesterday", "Not sure"] as label, i}<button
             type="button"
@@ -108,15 +107,13 @@
           class={{ chosen: status === choice }}
           onclick={() => (status = choice)}>{choice}</button
         >{/each}
-      {#if status === "Ended"}<label
-          >Last day of bleeding<input
-            type="date"
-            min={start}
-            max={$today}
-            required
-            bind:value={end}
-          /></label
-        >{/if}
+      {#if status === "Ended"}<DateField
+          label="Last day of bleeding"
+          min={start}
+          max={$today}
+          required
+          bind:value={end}
+        />{/if}
     {:else}
       <h1>Is her cycle regular?</h1>
       <div class="chips">

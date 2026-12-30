@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DateField from "./DateField.svelte";
   import { CalendarDays, Plus, Droplet, Undo2 } from "@lucide/svelte";
   import { format, parseISO } from "date-fns";
   import { today, timeline, stats, data } from "./lib/state";
@@ -213,19 +214,17 @@
           modal = "";
         }}
       >
-        <label
-          >{modal === "Log date" ? "Which day?" : "Choose a future date"}<input
-            type="date"
-            required
-            min={modal === "Log date"
-              ? open
-                ? last.startDate
-                : undefined
-              : shiftIso($today, 1)}
-            max={modal === "Log date" ? $today : "9999-12-31"}
-            bind:value={pick}
-          /></label
-        >
+        <DateField
+          label={modal === "Log date" ? "Which day?" : "Choose a future date"}
+          required
+          min={modal === "Log date"
+            ? open
+              ? last.startDate
+              : undefined
+            : shiftIso($today, 1)}
+          max={modal === "Log date" ? $today : "9999-12-31"}
+          bind:value={pick}
+        />
         <button class="primary"
           >{modal === "Log date" ? "Use date" : "See forecast"}</button
         >
