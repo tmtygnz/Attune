@@ -78,7 +78,7 @@
 
 <div class="stack">
   {#if !restoreOnly}
-    <label class="card row"
+    <label class="card switch-row"
       >Dark mode<input
         type="checkbox"
         role="switch"
@@ -95,7 +95,7 @@
           : "Your key stays in memory until reload."} OpenRouter and its model provider
         receive your messages.</small
       >
-      <label class="row"
+      <label class="switch-row"
         >Guide record access<input
           type="checkbox"
           role="switch"
@@ -187,7 +187,7 @@
           bind:value={duration}
         /></label
       >
-      <label class="row"
+      <label class="switch-row"
         >Irregular cycles<input
           type="checkbox"
           role="switch"

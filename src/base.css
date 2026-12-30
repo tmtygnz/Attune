@@ -307,33 +307,61 @@ dialog::backdrop {
     scroll-behavior: auto !important;
   }
 }
-input[type="checkbox"] {
-  appearance: none;
-  width: 48px;
-  min-width: 48px;
-  height: 28px;
-  min-height: 28px;
-  border-radius: 20px;
-  padding: 3px;
-  background: var(--soft);
+label.switch-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
   cursor: pointer;
-  margin: 8px 0;
+  user-select: none;
 }
-input[type="checkbox"]:checked {
-  background: #228575;
+.switch-row input[role="switch"] {
+  appearance: none;
+  flex: none;
+  width: 50px;
+  min-width: 50px;
+  height: 30px;
+  min-height: 30px;
+  margin: 0;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 36%, var(--card));
+  cursor: inherit;
+  transition: background-color 180ms ease;
 }
-input[type="checkbox"]::after {
+.switch-row input:checked {
+  background: #16816c;
+}
+:root[data-theme="dark"] .switch-row input:checked {
+  background: #209b82;
+}
+.switch-row input::after {
   content: "";
   display: block;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: white;
-  box-shadow: 0 1px 4px #0003;
-  transition: transform 0.18s;
+  box-shadow: 0 1px 3px #0003;
+  transform: translateX(0);
+  transition: transform 220ms cubic-bezier(0.22, 0.8, 0.25, 1);
 }
-input[type="checkbox"]:checked::after {
+.switch-row input:checked::after {
   transform: translateX(20px);
+}
+.switch-row input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.switch-row input:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch-row input::after {
+    transition: none;
+  }
 }
 input[type="date"] {
   display: block;

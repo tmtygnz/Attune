@@ -94,9 +94,10 @@
         max={$today}
         bind:value={end}
       />
-      {#if !end}<label class="row"
+      {#if !end}<label class="switch-row"
           >End date unknown<input
             type="checkbox"
+            role="switch"
             bind:checked={unknown}
           /></label
         >{/if}
