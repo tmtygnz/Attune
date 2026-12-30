@@ -272,12 +272,20 @@
     padding: 0;
     background: none;
     color: var(--muted);
-    font-size: clamp(11px, 3.4vw, 14px);
+    font-size: clamp(0.8125rem, 3.6vw, 0.875rem);
     font-weight: 650;
+  }
+  @media (max-width: 350px) {
+    .phases {
+      padding-inline: 5px;
+    }
+    .legend {
+      gap: 6px;
+    }
   }
   button.active {
     color: var(--ink);
-    font-weight: 950;
+    font-weight: 780;
   }
   .legend {
     display: flex;
@@ -285,6 +293,6 @@
     gap: 12px;
     padding: 0 14px;
     font-size: 13px;
-    font-weight: 800;
+    font-weight: 650;
   }
 </style>

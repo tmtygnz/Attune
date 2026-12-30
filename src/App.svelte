@@ -26,6 +26,7 @@
     ["Care", Heart],
     ["Guide", MessageCircle],
   ] as const;
+  let dayView = $state<ReturnType<typeof Today>>();
   let tab = $state(0),
     sub = $state(""),
     historyDate = $state(""),
@@ -93,7 +94,7 @@
         </div>{/if}
       <h1>
         {sub ||
-          ["Today", "Cycle", "Care for " + $data.settings.name, "Guide"][tab]}
+          [dayView?.viewTitle() ?? "Today", "Cycle", "Care for " + $data.settings.name, "Guide"][tab]}
       </h1>
       {#if !sub}<button
           class="icon"
@@ -111,7 +112,7 @@
           finish={() => go(0)}
         />
       {:else if sub === "Past periods"}<History initial={historyDate} />
-      {:else if tab === 0}<Today history={() => open("Past periods")} />
+      {:else if tab === 0}<Today bind:this={dayView} history={() => open("Past periods")} />
       {:else if tab === 1}<Cycle
           history={(date = "") => open("Past periods", date)}
         />

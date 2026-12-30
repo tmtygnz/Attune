@@ -93,7 +93,7 @@
         </p>{:else}<p>
           Three period starts in this range reveal a pattern.
         </p>{/if}
-      <small>{logs.length} period starts since {formatShort(from)}</small>
+      <small>{logs.length} period {logs.length === 1 ? "start" : "starts"} since {formatShort(from)}</small>
     </section>
     <section class="card">
       <h3>Length by start date</h3>

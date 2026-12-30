@@ -1,6 +1,6 @@
 :root {
   font:
-    500 16px/1.42 "Figtree Variable",
+    450 1rem/1.48 "Figtree Variable",
     sans-serif;
   color-scheme: light;
   --ink: #101014;
@@ -82,32 +82,54 @@ header + main:not(.chat) {
   scroll-padding-top: 46px;
 }
 h1,
-h2 {
+h2,
+h3 {
   font-family: "Figtree Variable", sans-serif;
-  font-weight: 750;
+  font-weight: 730;
+  text-wrap: balance;
   letter-spacing: -0.035em;
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
 h1 {
-  font-size: 33px;
+  font-size: 2rem;
+  min-width: 0;
   flex: 1;
 }
 h2 {
-  font-size: 24px;
+  font-size: 1.4375rem;
+  letter-spacing: -0.025em;
+  line-height: 1.22;
 }
 h3 {
-  font-size: 19px;
-  letter-spacing: -0.025em;
+  font-size: 1.1875rem;
+  letter-spacing: -0.015em;
+  line-height: 1.28;
+  font-weight: 680;
 }
 small,
 .muted {
-  font-size: 14px;
+  font-size: 0.875rem;
+  line-height: 1.5;
   color: var(--muted);
 }
 strong,
 b {
-  font-weight: 780;
+  font-weight: 700;
+}
+p, small {
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+input::placeholder, textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+dialog h2 {
+  font-size: 1.3125rem;
+}
+input, meter, .entry, .calendar, .summary, .plot, .hero, h2, h3 {
+  font-variant-numeric: tabular-nums;
 }
 main {
   flex: 1;
@@ -149,7 +171,7 @@ label {
 }
 label {
   gap: 6px;
-  font-weight: 700;
+  font-weight: 630;
 }
 button,
 input,
@@ -419,7 +441,7 @@ main:not(.chat) {
     padding-bottom: 0;
   }
   h1 {
-    font-size: 28px;
+    font-size: 1.75rem;
   }
   main {
     --content-gap: 6px;

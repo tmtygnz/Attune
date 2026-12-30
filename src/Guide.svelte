@@ -245,9 +245,10 @@
   }
   summary {
     cursor: pointer;
-    font-weight: 800;
+    font-weight: 650;
   }
   .bubble {
+    line-height: 1.55;
     background: var(--card);
     padding: 14px 16px;
     border-radius: 22px;
@@ -272,9 +273,19 @@
     white-space: pre-wrap;
   }
   .bubble :global(:is(h1, h2, h3)) {
-    font:
-      850 19px "Figtree Variable",
-      sans-serif;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+  }
+  .bubble :global(h1) {
+    font-size: 1.25rem;
+  }
+  .bubble :global(h2) {
+    font-size: 1.125rem;
+  }
+  .bubble :global(li + li) {
+    margin-top: 0.35em;
   }
   .caption {
     text-align: center;

@@ -20,6 +20,9 @@
     tag = $state(""),
     logDate = $state(""),
     notice = $state("");
+  export function viewTitle() {
+    return date === $today ? "Today" : date > $today ? "Forecast" : "Past day";
+  }
   const d = $derived($timeline(date)),
     phase = $derived(d.phase),
     tags = $derived($data.checkIns[$today] ?? []),
@@ -167,7 +170,7 @@
     {:else if modal === "Daily check-in"}
       <p>Only record what she shared. Tap again to clear.</p>
       <strong>How did she feel?</strong>
-      <div class="chips">
+      <div class="chips moods">
         {#each moods as m, i}<button
             aria-pressed={tags.includes(moodTag(i))}
             class={{ chosen: tags.includes(moodTag(i)) }}
@@ -234,6 +237,20 @@
 {/if}
 
 <style>
+  .moods {
+    display: grid;
+    grid-template-columns: 1.35fr repeat(4, 1fr);
+    gap: 5px;
+  }
+  .moods button {
+    padding-inline: 2px;
+    font-size: 0.875rem;
+  }
+  @media (max-width: 22rem) {
+    .moods {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
   .hero {
     gap: 9px;
   }
@@ -259,7 +276,7 @@
   .note {
     display: block;
     font-size: 13px;
-    line-height: 1.35;
+    line-height: 1.45;
     padding: 6px 14px 0;
   }
   .log button {
@@ -278,12 +295,6 @@
     }
     .hero .primary {
       min-height: 46px;
-    }
-    .note {
-      font-size: 12px;
-    }
-    .hint {
-      font-size: 12px;
     }
   }
 </style>

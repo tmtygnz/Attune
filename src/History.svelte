@@ -2,8 +2,14 @@
   import DateField from "./DateField.svelte";
   import { onMount } from "svelte";
   import { data, today } from "./lib/state";
-  import { formatShort, type PeriodLog } from "./lib/cycleEngine";
+  import type { PeriodLog } from "./lib/cycleEngine";
   import Sheet from "./Sheet.svelte";
+  const dates = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
+  function periodLabel(log: PeriodLog) {
+    const first = new Date(log.startDate + "T12:00:00");
+    if (log.endDate) return dates.formatRange(first, new Date(log.endDate + "T12:00:00"));
+    return dates.format(first) + " · " + (log.note === "end unknown" ? "Unknown end" : "Ongoing");
+  }
   let { initial }: { initial: string } = $props();
   let show = $state(false),
     id = $state(""),
@@ -67,11 +73,7 @@
     >{/if}
   {#each $data.logs as l}<button class="card entry" onclick={() => edit(l)}
       ><b
-        >{l.startDate} – {l.endDate
-          ? formatShort(l.endDate)
-          : l.note === "end unknown"
-            ? "Unknown end"
-            : "Ongoing"}</b
+        >{periodLabel(l)}</b
       >{#if l.note && l.note !== "end unknown"}<small>{l.note}</small
         >{/if}</button
     >{:else}<p>No periods logged yet.</p>{/each}
@@ -119,6 +121,9 @@
   >{/if}
 
 <style>
+  .entry small {
+    font-weight: 450;
+  }
   .entry {
     align-items: flex-start;
     text-align: left;

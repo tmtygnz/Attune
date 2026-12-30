@@ -152,8 +152,8 @@
   }
   .bloom b {
     display: block;
-    font-weight: 900;
-    letter-spacing: -0.05em;
+    font-weight: 780;
+    letter-spacing: -0.035em;
     font-size: clamp(27px, 4.3dvh, 38px);
   }
   @keyframes arrive {

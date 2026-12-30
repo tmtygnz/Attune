@@ -25,10 +25,10 @@
 </script>
 
 <div class="stack">
-  <b
+  <small
     >{day.phase ? PHASE_META[day.phase].label + " · " : ""}{day.advice
       ? "Based on her check-in"
-      : "Today’s idea"}</b
+      : "Today’s idea"}</small
   >
   <h2>{day.advice ?? (key ? PH[key][3] : "Check in before making plans.")}</h2>
   <section class="card">
@@ -144,6 +144,8 @@
     justify-content: flex-start;
   }
   .task {
+    font-weight: 550;
+    text-align: left;
     flex: 1;
     justify-content: flex-start;
   }

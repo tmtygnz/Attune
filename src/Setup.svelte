@@ -164,7 +164,7 @@
     text-align: left;
   }
   .setup h1 {
-    font-size: clamp(36px, 9vw, 46px);
+    font-size: clamp(2rem, 9vw, 2.5rem);
   }
 
   .steps {
