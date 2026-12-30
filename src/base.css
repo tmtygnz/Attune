@@ -54,7 +54,32 @@ body {
   background: var(--bg);
 }
 header {
+  position: relative;
+  z-index: 1;
   padding: calc(var(--top) + 8px) 18px 6px;
+}
+header::before,
+header::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 -6px;
+  z-index: -1;
+  pointer-events: none;
+}
+header::before {
+  background: linear-gradient(var(--bg) calc(100% - 48px), transparent);
+  backdrop-filter: blur(5px);
+  mask-image: linear-gradient(black calc(100% - 20px), transparent);
+}
+header::after {
+  background: color-mix(in srgb, var(--bg) 68%, transparent);
+  backdrop-filter: blur(18px);
+  mask-image: linear-gradient(black calc(100% - 34px), transparent 94%);
+}
+header + main:not(.chat) {
+  margin-top: -46px;
+  padding-top: calc(46px + var(--content-gap, 10px));
+  scroll-padding-top: 46px;
 }
 h1,
 h2 {
@@ -369,6 +394,7 @@ main:not(.chat) {
     font-size: 28px;
   }
   main {
+    --content-gap: 6px;
     padding-top: 6px;
   }
 }
