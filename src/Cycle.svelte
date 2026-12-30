@@ -268,15 +268,31 @@
     gap: 3px 0;
   }
   .grid button {
-    padding: 0;
-    min-height: 43px;
+    padding: 0 0 4px;
+    min-height: 44px;
     position: relative;
-    border-radius: 16px;
+    isolation: isolate;
+    background: transparent;
+    border-radius: 50%;
+    font-variant-numeric: tabular-nums;
     font-size: 15px;
   }
-  .grid button.logged:not(.chosen) {
-    background: #ff9785;
-    color: #26131a;
+  .grid button::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    width: min(40px, calc(100% - 4px));
+    aspect-ratio: 1;
+    border-radius: 50%;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .grid .logged::before {
+    background: color-mix(in srgb, #ff9785 32%, var(--card));
+  }
+  .grid button.chosen::before {
+    background: var(--ink);
   }
   i {
     display: inline-block;
@@ -286,12 +302,11 @@
   }
   .grid i {
     position: absolute;
-    bottom: 4px;
-    width: 6px;
-    height: 6px;
-  }
-  .logged i {
-    outline: 1px solid currentColor;
+    top: calc(50% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: 5px;
+    height: 5px;
   }
   meter {
     flex: 1;
