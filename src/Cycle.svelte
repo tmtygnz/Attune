@@ -60,7 +60,7 @@
 </script>
 
 <div class="stack">
-  <div class="switcher">
+  <div class={["switcher", { right: trends }]}>
     <button aria-pressed={!trends} onclick={() => (trends = false)}
       >Calendar</button
     ><button aria-pressed={trends} onclick={() => (trends = true)}
@@ -97,7 +97,7 @@
     </section>
     <section class="card">
       <h3>Length by start date</h3>
-      <div class="switcher">
+      <div class={["switcher", { right: metric === "periodDurationDays" }]}>
         {#each ["cycleLengthDays", "periodDurationDays"] as k, i}<button
             aria-pressed={metric === k}
             onclick={() =>
@@ -219,19 +219,44 @@
 
 <style>
   .switcher {
-    display: flex;
-    border-radius: 28px;
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-radius: 999px;
     background: var(--soft);
     padding: 4px;
   }
+  .switcher::before {
+    content: "";
+    position: absolute;
+    inset: 4px auto 4px 4px;
+    width: calc(50% - 4px);
+    border-radius: inherit;
+    background: var(--card);
+    pointer-events: none;
+    transition: transform 250ms cubic-bezier(.22, .8, .25, 1);
+  }
+  .switcher.right::before {
+    transform: translateX(100%);
+  }
   .switcher button {
-    flex: 1;
+    position: relative;
+    border-radius: inherit;
     background: none;
     color: var(--muted);
+    transition: color 150ms ease;
+  }
+  .switcher button:active {
+    transform: none;
   }
   .switcher [aria-pressed="true"] {
-    background: var(--card);
     color: var(--ink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .switcher::before,
+    .switcher button {
+      transition: none;
+    }
   }
   .calendar {
     padding: 10px 12px 16px;
