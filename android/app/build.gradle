@@ -7,7 +7,7 @@ android {
         applicationId "app.attune.care"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
         versionName "2.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
