@@ -8,7 +8,8 @@
   import { guideRecords } from "./lib/guideRecords";
   import { cycleStore } from "./lib/storage";
   import { todayIso } from "./lib/cycleEngine";
-  import { GUIDE } from "./content";
+  import { personal } from "./lib/state";
+  import { GUIDE, myQuestions } from "./content";
   let { settings }: { settings: () => void } = $props();
   let ready = $state(false),
     access = $state(false),
@@ -92,7 +93,14 @@
         turns = [...pending, { role: "assistant", content }];
         if (nearEnd) scroll();
       }
-      const answer = await askGuide(key, pending, c.signal, snapshot, render);
+      const answer = await askGuide(
+        key,
+        pending,
+        c.signal,
+        snapshot,
+        render,
+        allowed ? $personal : undefined,
+      );
       render(answer);
     } catch (e) {
       if (alive) {
@@ -134,7 +142,7 @@
       placeholder="Search questions"
       bind:value={query}
     />
-    {#each GUIDE.filter((row) => row
+    {#each ($personal ? myQuestions : GUIDE).filter((row) => row
         .join(" ")
         .toLowerCase()
         .includes(query.trim().toLowerCase())) as [group, q, a]}<details
@@ -163,7 +171,7 @@
           : "Record access is off."} Leaving Guide clears this conversation.</small
       >
       {#if ready}
-        {#each [access ? "What patterns do her check-ins show?" : "How does Attune predict mood?", "Help me plan a low-key evening.", access ? "Explain her next period estimate." : "How reliable are cycle estimates?"] as q}<button
+        {#each $personal ? [access ? "What patterns do my check-ins show?" : "How does Attune predict mood?", "How can I ask for support?", "Help me check in with my partner."] : [access ? "What patterns do her check-ins show?" : "How does Attune predict mood?", "Help me plan a low-key evening.", access ? "Explain her next period estimate." : "How reliable are cycle estimates?"] as q}<button
             class="suggest"
             onclick={() => (draft = q)}>{q}</button
           >{/each}

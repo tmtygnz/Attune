@@ -69,7 +69,7 @@
           : "Sign in to continue"}
     </h2>
     {#if !emailOpen}<p>
-        Follow her cycle together and find small ways to help each day.
+        Track your cycle or support a partner, one day at a time.
       </p>{/if}
     {#if !configured}
       <p role="alert">
@@ -135,15 +135,15 @@
           >
         </div>
         <small class="privacy"
-          >Only sync what she agrees to share. Her name, periods, check-ins,
-          care list and preferences sync across devices. Guide chats and keys
-          stay here.</small
+          >Only sync records with permission. Names, periods, check-ins, care
+          list and preferences sync across devices. Guide chats and keys stay
+          here.</small
         >
       {:else}
         <p>
           {mode === "reset"
             ? "Enter your email to get a reset link."
-            : "Use your email to sync records with her permission."}
+            : "Use your email to sync your account."}
         </p>
         <form class="stack" onsubmit={submit}>
           <label

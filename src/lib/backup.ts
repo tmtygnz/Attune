@@ -39,6 +39,7 @@ export function parseData(raw: string, backup = false): Payload {
   } = backup ? data.payload : data;
   if (
     !s ||
+    (s.role !== undefined && s.role !== "self" && s.role !== "partner") ||
     typeof s.name !== "string" ||
     typeof s.onboarded !== "boolean" ||
     typeof s.irregularMarked !== "boolean" ||

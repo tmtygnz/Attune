@@ -113,3 +113,56 @@ export const GUIDE = [
     "Encourage her to contact a clinician if periods become heavier, more painful or irregular, or she misses three periods in a row.",
   ],
 ] as const;
+export const personalCare = {
+  p: [
+    "Make room for a slower day if you need one.",
+    "Set up a comfortable spot",
+    "Ask for help with a chore",
+  ],
+  f: [
+    "Pick one thing you’d enjoy doing today.",
+    "Make time for a favorite activity",
+    "Invite your partner along",
+  ],
+  o: [
+    "Choose company or quiet based on how you feel.",
+    "Plan something together",
+    "Talk about what you both need",
+  ],
+  l: [
+    "Give yourself permission to change plans.",
+    "Leave a little time free",
+    "Share one thing that would help",
+  ],
+} as const;
+
+export const myQuestions = [
+  GUIDE[0],
+  GUIDE[1],
+  [
+    "Cycle basics",
+    "Why is my period late?",
+    "Stress, sleep and illness can shift it. If pregnancy is possible, you can take a test.",
+  ],
+  [
+    "Communication",
+    "How do I ask for space?",
+    "Try “I need some quiet time. Can we catch up after dinner?”",
+  ],
+  [
+    "Communication",
+    "How can I support my partner?",
+    "Ask whether they want to talk or do something together. Offer something you have the energy for.",
+  ],
+  [
+    "Communication",
+    "What can I share?",
+    "In Care, you can edit and copy a message. Your cycle records stay in your account.",
+  ],
+  GUIDE[9],
+  [
+    "When to get help",
+    "When should I book a visit?",
+    "Contact a clinician if periods become heavier, more painful or irregular, or you miss three periods in a row.",
+  ],
+] as const;

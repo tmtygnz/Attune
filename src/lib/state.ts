@@ -8,6 +8,7 @@ export const data = readable(cycleStore.getState(), (set) => {
   set(cycleStore.getState());
   return cycleStore.subscribe(set);
 });
+export const personal = derived(data, (s) => s.settings.role === "self");
 export const today = readable(todayIso(), (set) => {
   const refresh = () => set(todayIso());
   const timer = setInterval(refresh, 30000);

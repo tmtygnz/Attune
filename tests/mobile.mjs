@@ -36,6 +36,11 @@ try {
   }
   await page.goto("http://localhost/");
   await login();
+  await shot("roles");
+  await click("My cycle");
+  await label("Your name or nickname").waitFor();
+  await click("Change view");
+  await click("My partner’s cycle");
   await label("Her name or nickname").fill("Mia");
   await shot("setup");
   await click("Continue");
@@ -147,6 +152,37 @@ try {
   await click("Review backup");
   await click("Replace records");
   await text("Edit daily check-in").waitFor();
+  await click("Settings");
+  await click("My cycle");
+  await click("Back");
+  await click("Edit daily check-in");
+  await text("How did you feel?").waitFor();
+  await click("Done");
+  await click("Care");
+  await click("Check in");
+  assert.match(
+    await label("Message to my partner").inputValue(),
+    /How are you/,
+  );
+  await label("Message to my partner").fill("Want a walk together?");
+  await click("Say thanks");
+  await click("Check in");
+  assert.equal(
+    await label("Message to my partner").inputValue(),
+    "Want a walk together?",
+  );
+  await shot("self-care");
+  await page.reload();
+  await click("Care");
+  await text("Care for me").waitFor();
+  await click("Guide");
+  await click("Offline questions");
+  await label("Search questions").fill("support my partner");
+  await page
+    .locator("summary")
+    .filter({ hasText: "How can I support my partner?" })
+    .click();
+  await page.getByText(/Offer something you have the energy for/).waitFor();
   assert.deepEqual(errors, []);
   console.log("Mobile flows passed");
 } catch (e) {

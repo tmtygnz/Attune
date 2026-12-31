@@ -9,6 +9,7 @@ export type PeriodLog = {
 };
 
 export type UserSettings = {
+  role?: "self" | "partner";
   name: string;
   defaultPeriodLength: number; // default 5
   defaultCycleLength: number; // default 28

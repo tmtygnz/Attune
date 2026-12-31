@@ -7,7 +7,8 @@
   import { moodTag, moods, symptoms, minimumRatings } from "./lib/timeline";
   import { PHASE_META } from "./constants/theme";
   import { PHASE_KEY } from "./constants/palette";
-  import { PH } from "./content";
+  import { personal } from "./lib/state";
+  import { PH, personalCare } from "./content";
   import Chart from "./Chart.svelte";
   import Ring from "./Ring.svelte";
   import Sheet from "./Sheet.svelte";
@@ -82,7 +83,9 @@
     </div>
   {:else}<section class="card">
       <h2>Start tracking</h2>
-      <p>Choose the first day of her last period to see estimates.</p>
+      <p>
+        Choose the first day of {$personal ? "your" : "her"} last period to see estimates.
+      </p>
     </section>{/if}
   {#if date === $today}
     {#if late}<small
@@ -120,7 +123,7 @@
       ><Undo2 />Back to today</button
     >
     {#if date > $today && phase}<section class="card">
-        <h2>How she might feel</h2>
+        <h2>How {$personal ? "you" : "she"} might feel</h2>
         <strong
           >{d.level === null
             ? "No mood estimate yet"
@@ -144,9 +147,14 @@
   {/if}
   {#if phase}<section class="card">
       <h3>
-        How to help {date === $today ? "today" : "· " + formatShort(date)}
+        {$personal ? "Self-care" : "How to help"}
+        {date === $today ? "today" : "· " + formatShort(date)}
       </h3>
-      <p>{d.advice ?? PH[PHASE_KEY[phase]][3]}</p>
+      <p>
+        {$personal
+          ? personalCare[PHASE_KEY[phase]][0]
+          : (d.advice ?? PH[PHASE_KEY[phase]][3])}
+      </p>
       {#if d.nextPhase && d.daysUntilNextPhase}<hr />
         <span
           >{PHASE_META[d.nextPhase].label} phase around {formatShort(
@@ -164,12 +172,24 @@
 {#if modal}
   <Sheet title={modal} close={() => (modal = "")}>
     {#if modal === "Care tip" && phase}
-      <h2>{d.advice ?? PH[PHASE_KEY[phase]][3]}</h2>
-      <p>{PHASE_META[phase].partner.gesture}</p>
+      <h2>
+        {$personal
+          ? personalCare[PHASE_KEY[phase]][0]
+          : (d.advice ?? PH[PHASE_KEY[phase]][3])}
+      </h2>
+      <p>
+        {$personal
+          ? personalCare[PHASE_KEY[phase]][1]
+          : PHASE_META[phase].partner.gesture}
+      </p>
       <button class="primary" onclick={() => (modal = "")}>Done</button>
     {:else if modal === "Daily check-in"}
-      <p>Only record what she shared. Tap again to clear.</p>
-      <strong>How did she feel?</strong>
+      <p>
+        {$personal
+          ? "Choose what you noticed."
+          : "Only record what she shared."} Tap again to clear.
+      </p>
+      <strong>How did {$personal ? "you" : "she"} feel?</strong>
       <div class="chips moods">
         {#each moods as m, i}<button
             aria-pressed={tags.includes(moodTag(i))}

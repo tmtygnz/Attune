@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Roles from "./Roles.svelte";
   import Account from "./Account.svelte";
   import { disconnect, imports } from "./lib/cloud";
   import { untrack } from "svelte";
@@ -82,6 +83,7 @@
 <div class="stack">
   {#if !restoreOnly}
     <Account />
+    <Roles compact />
     <label class="card switch-row"
       >Dark mode<input
         type="checkbox"
@@ -116,9 +118,9 @@
         /></label
       >
       <small
-        >Only with her permission. Each message includes up to 12 periods, 60
-        check-ins including custom entries, and fresh predictions until you turn
-        this off.</small
+        >Only share records with permission. Each message includes up to 12
+        periods, 60 check-ins including custom entries, and fresh predictions
+        until you turn this off.</small
       >
       <input
         type="password"
@@ -172,7 +174,13 @@
         save();
       }}
     >
-      <label>Her name<input required maxlength="40" bind:value={name} /></label>
+      <label
+        >{$data.settings.role === "self" ? "Your name" : "Her name"}<input
+          required
+          maxlength="40"
+          bind:value={name}
+        /></label
+      >
       <label
         >Typical cycle length in days<input
           required

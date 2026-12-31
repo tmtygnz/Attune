@@ -1,7 +1,9 @@
 <script lang="ts">
   import { Check, Plus, X } from "@lucide/svelte";
   import { today, data, timeline } from "./lib/state";
-  import { PH, SY } from "./content";
+  import PartnerNote from "./PartnerNote.svelte";
+  import { personal } from "./lib/state";
+  import { PH, SY, personalCare } from "./content";
   import { PHASE_KEY } from "./constants/palette";
   import { PHASE_META } from "./constants/theme";
   let text = $state("");
@@ -10,7 +12,14 @@
   const custom = $derived($data.care.custom);
   const tasks = $derived([
     ...new Set([
-      ...(key ? PH[key][4] : ["Ask what would help", "Offer to handle dinner"]),
+      ...($personal
+        ? [
+            ...(key ? personalCare[key].slice(1) : ["Make time for myself"]),
+            "Ask how my partner is doing",
+          ]
+        : key
+          ? PH[key][4]
+          : ["Ask what would help", "Offer to handle dinner"]),
       ...custom,
     ]),
   ]);
@@ -26,11 +35,19 @@
 
 <div class="stack">
   <small
-    >{day.phase ? PHASE_META[day.phase].label + " · " : ""}{day.advice
-      ? "Based on her check-in"
-      : "Today’s idea"}</small
+    >{day.phase ? PHASE_META[day.phase].label + " · " : ""}{$personal
+      ? "Time for you"
+      : day.advice
+        ? "Based on her check-in"
+        : "Today’s idea"}</small
   >
-  <h2>{day.advice ?? (key ? PH[key][3] : "Check in before making plans.")}</h2>
+  <h2>
+    {$personal
+      ? key
+        ? personalCare[key][0]
+        : "What would make today easier?"
+      : (day.advice ?? (key ? PH[key][3] : "Check in before making plans."))}
+  </h2>
   <section class="card">
     <h3>Your checklist · {done.length} of {tasks.length}</h3>
     <progress value={done.length} max={tasks.length}></progress>
@@ -58,7 +75,8 @@
           >{/if}
       </div>{/each}
   </section>
-  <h3>Her preferences</h3>
+  <PartnerNote self={$personal} />
+  <h3>{$personal ? "My preferences" : "Her preferences"}</h3>
   <small>Custom ideas stay on the list. Checks reset each day.</small>
   <form
     class="row"

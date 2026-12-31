@@ -38,6 +38,7 @@ async function signIn() {
 try {
   await page.goto("http://localhost/");
   await signIn();
+  await click("My partner’s cycle");
   await field("Her name or nickname", "Mia");
   for (const name of [
     "Continue",

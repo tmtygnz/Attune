@@ -258,6 +258,7 @@ export const cycleStore = create<AppState>((set, get) => ({
     irregularMarked,
   }) => {
     const newSettings: UserSettings = {
+      role: get().settings.role,
       name: name.trim(),
       defaultPeriodLength: periodLength || 5,
       defaultCycleLength: cycleLength || 28,

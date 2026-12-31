@@ -1,7 +1,7 @@
 <script lang="ts">
   import Account from "./Account.svelte";
   import DateField from "./DateField.svelte";
-  import { data, today } from "./lib/state";
+  import { data, today, personal } from "./lib/state";
   import { shiftIso } from "./lib/cycleEngine";
   import { ArrowRight, ChevronLeft } from "@lucide/svelte";
   import Garden from "./Garden.svelte";
@@ -58,9 +58,11 @@
         aria-label="Back"
         onclick={() => (step = step === 3 && unknown ? 1 : step - 1)}
         ><ChevronLeft /></button
-      >{:else}<h2>Attune</h2>{/if}<small aria-live="polite"
-      >Step {current} of {total}</small
-    >
+      >{:else}<button
+        class="link"
+        onclick={() => $data.updateSettings({ role: undefined })}
+        ><ChevronLeft />Change view</button
+      >{/if}<small aria-live="polite">Step {current} of {total}</small>
   </div>
   <div class="steps" aria-hidden="true">
     <i style:transform={"scaleX(" + current / total + ")"}></i>
@@ -75,10 +77,16 @@
       }}
     >
       {#if step === 0}
-        <h1 tabindex="-1">Who’s this for?</h1>
-        <p>A nickname works. Only save what she’s happy to share.</p>
+        <h1 tabindex="-1">
+          {$personal ? "What should we call you?" : "Who’s this for?"}
+        </h1>
+        <p>
+          {$personal
+            ? "A nickname works. You can change it later."
+            : "A nickname works. Only save what she’s happy to share."}
+        </p>
         <label
-          >Her name or nickname<input
+          >{$personal ? "Your name or nickname" : "Her name or nickname"}<input
             required
             maxlength="40"
             bind:value={name}
@@ -87,10 +95,14 @@
           /></label
         >
       {:else if step === 1}
-        <h1 tabindex="-1">When did her last period start?</h1>
+        <h1 tabindex="-1">
+          When did {$personal ? "your" : "her"} last period start?
+        </h1>
         <p>If you’re unsure, skip the date and add it later.</p>
         <DateField
-          label="First day of her last period"
+          label={$personal
+            ? "First day of your last period"
+            : "First day of her last period"}
           max={$today}
           required={!unknown}
           bind:value={start}
@@ -114,7 +126,9 @@
             >{/each}
         </div>
       {:else if step === 2}
-        <h1 tabindex="-1">Is she still bleeding?</h1>
+        <h1 tabindex="-1">
+          {$personal ? "Are you" : "Is she"} still bleeding?
+        </h1>
         <p>You can update this later.</p>
         {#each ["Still bleeding", "Ended", "Not sure"] as choice}<button
             type="button"
@@ -130,7 +144,7 @@
             bind:value={end}
           />{/if}
       {:else}
-        <h1 tabindex="-1">Is her cycle regular?</h1>
+        <h1 tabindex="-1">Is {$personal ? "your" : "her"} cycle regular?</h1>
         <p>
           Count from the first day of one period to the first day of the next.
         </p>

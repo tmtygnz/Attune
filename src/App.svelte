@@ -14,6 +14,7 @@
   } from "@lucide/svelte";
   import Shape from "./Shape.svelte";
   import { data, touch, today, timeline } from "./lib/state";
+  import Roles from "./Roles.svelte";
   import Setup from "./Setup.svelte";
   import Today from "./Today.svelte";
   import Cycle from "./Cycle.svelte";
@@ -90,12 +91,15 @@
     </div>
   {:else if !$data.hydrated || ($checking && !$signedIn)}<h1>Attune</h1>
   {:else if !$signedIn}<Account setup />
-  {:else if !$data.settings.onboarded && $checking && !sub}<div
+  {:else if (!$data.settings.onboarded || !$data.settings.role) && $checking && !sub}<div
       class="card"
       role="status"
     >
       Signed in. Checking for saved records…
     </div>
+  {:else if !$data.settings.role && !sub}<Roles
+      restore={$data.settings.onboarded ? undefined : () => open("Restore")}
+    />
   {:else if !$data.settings.onboarded && !sub}<Setup
       restore={() => open("Restore")}
     />
@@ -112,7 +116,9 @@
           [
             dayView?.viewTitle() ?? "Today",
             "Cycle",
-            "Care for " + $data.settings.name,
+            $data.settings.role === "self"
+              ? "Care for me"
+              : "Care for " + $data.settings.name,
             "Guide",
           ][tab]}
       </h1>
