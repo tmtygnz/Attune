@@ -20,7 +20,7 @@ test("Guide snapshot includes actual calculations and omits identifiers, notes a
     },
     "2026-01-02",
   );
-  expect(data).toContain("2026-01-27 to 2026-01-31");
+  expect(data).toContain("2026-01-25 to 2026-02-05");
   expect(data).toContain("menstrual, day 2");
   expect(data).toContain("Cramps");
   expect(data).toContain("2026-01-09");

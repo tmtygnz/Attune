@@ -15,21 +15,23 @@ const make = (entries: Record<string, string[]>) =>
   makeTimeline(logs, settings, stats, entries, today);
 test("dates remain selectable beyond two projected cycles", () => {
   const read = make({});
-  expect(read(shiftIso("2026-01-01", 28 * 100 + 19)).phase).toBe("luteal");
+  expect(
+    read(shiftIso("2026-01-01", stats.averageCycleLength * 100 + 19)).phase,
+  ).toBe("luteal");
   expect(read("2025-12-31").phase).toBeNull();
 });
 test("mood and symptoms learn separately and only from prior entries", () => {
   const entries: Record<string, string[]> = {
     "2026-01-01": [moodTag(0), "Cramps"],
     "2026-01-02": [moodTag(0), "Cramps"],
-    "2026-01-29": [moodTag(4)],
+    "2026-01-30": [moodTag(4)],
   };
-  expect(make(entries)("2026-01-30").level).toBeNull();
+  expect(make(entries)("2026-01-31").level).toBeNull();
   entries["2026-01-03"] = [moodTag(4), "No symptoms"];
   const read = make(entries);
-  expect(read("2026-01-29").level!).toBeLessThan(read("2026-02-02").level!);
-  expect(read("2026-01-29").likely).toEqual(["Cramps"]);
-  expect(read("2026-01-29").advice).toContain("warm pack");
+  expect(read("2026-01-30").level!).toBeLessThan(read("2026-02-03").level!);
+  expect(read("2026-01-30").likely).toEqual(["Cramps"]);
+  expect(read("2026-01-30").advice).toContain("warm pack");
   expect(read("2026-02-06").level).toBeCloseTo(4 / 3);
   expect(read("2026-01-01").level).toBe(0);
 });
@@ -47,7 +49,7 @@ test("edits and removal refresh the forecast without changing phase or guessing 
     "2026-01-02": [moodTag(2), "Cramps"],
     [today]: ["Cramps"],
   };
-  const forecast = () => make(entries)("2026-02-02");
+  const forecast = () => make(entries)("2026-02-03");
   expect(forecast().symptomMarker).toBe(true);
   expect(forecast().level).toBeNull();
   entries[today] = [moodTag(4), "Cramps"];

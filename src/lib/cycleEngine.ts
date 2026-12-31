@@ -21,6 +21,7 @@ export type UserSettings = {
 export type ConfidenceLevel = "Low" | "Moderate" | "High";
 
 export type CycleStats = {
+  referenceDate: string;
   loggedCyclesCount: number;
   completedIntervals: number;
   averageCycleLength: number;
@@ -204,6 +205,7 @@ export function computeCycleStats(
   }
 
   return {
+    referenceDate,
     loggedCyclesCount: sorted.length,
     completedIntervals: rawIntervals.length,
     averageCycleLength: avgCycle,
@@ -345,7 +347,7 @@ export function getDaySummary(
 
   // For future dates beyond the latest logged cycle, wrap cleanly for prediction
   const overdue =
-    !nextLog && diffDays(todayIso(), anchorLog.startDate) + 1 > cycleLen;
+    !nextLog && diffDays(stats.referenceDate, anchorLog.startDate) + 1 > cycleLen;
   const isFutureProjectedCycle = !nextLog && rawDay > cycleLen && !overdue;
   const effectiveCycleLen = isFutureProjectedCycle
     ? stats.averageCycleLength
