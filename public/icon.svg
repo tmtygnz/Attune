@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <title>Attune — Phase Bloom</title>
+  <defs>
+    <path id="petal" d="M-22 -3 C-45 9 -76 -2 -78 -32 C-80 -57 -59 -78 -36 -78 C-17 -78 -8 -65 -10 -51 C-12 -37 -5 -25 -8 -21 C-10 -18 -16 -18 -19 -9 Q-20 -4 -22 -3Z"/>
+  </defs>
+  <rect width="200" height="200" rx="45" fill="#141820"/>
+  <g transform="translate(100 100) rotate(-8)">
+    <use href="#petal" fill="#FF655B"/>
+    <use href="#petal" transform="rotate(90)" fill="#42D99C"/>
+    <use href="#petal" transform="rotate(180)" fill="#FFD347"/>
+    <use href="#petal" transform="rotate(270)" fill="#80AAFF"/>
+    <circle r="14" fill="#FFF5DB"/>
+  </g>
+</svg>
