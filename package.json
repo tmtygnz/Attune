@@ -13,7 +13,7 @@
     "sync": "bun run build && cap sync android",
     "android": "bun run sync && cap run android --no-sync",
     "preview": "vite preview",
-    "test:mobile": "node tests/mobile.mjs"
+    "test:mobile": "bun tests/build-fixture.mjs && node tests/firebase.mjs && node tests/mobile.mjs"
   },
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "^8.0.0",

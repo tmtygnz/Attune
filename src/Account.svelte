@@ -7,10 +7,12 @@
     !Capacitor.isNativePlatform() ||
     Capacitor.isPluginAvailable("FirebaseAuthentication");
   let provider = $state<"google" | "apple" | null>(null);
-  async function choose(method: "google" | "apple") {
+  let retryGoogle = $state(false);
+  async function choose(method: "google" | "apple", alternate = false) {
     provider = method;
     password = "";
-    await login("", "", method);
+    await login("", "", method, alternate);
+    retryGoogle = method === "google" && !!$cloud.error;
     provider = null;
     if ($cloud.email && !$cloud.error && !$cloud.conflict) close();
   }
@@ -35,87 +37,32 @@
   }
 </script>
 
-<button
-  class={["account", { setup }]}
-  type="button"
-  onclick={() => {
-    mode = "login";
-    open = true;
-  }}
->
-  {#if $cloud.error || $cloud.conflict}<CloudOff
-    />{:else if $cloud.email}<CloudCheck />{:else}<Cloud />{/if}
-  <span
-    >{$cloud.email ? "Account & sync" : "Sign in to sync"}
-    {#if $cloud.email || !setup || !configured}<small
-        >{!configured
-          ? "Unavailable in this build"
-          : $cloud.conflict
-            ? "Choose which records to keep"
-            : $cloud.error
-              ? "Sync paused"
-              : $cloud.busy
-                ? "Syncing…"
-                : $cloud.email || "Optional · Keep devices up to date"}</small
-      >{/if}</span
-  >
-  <ChevronRight />
-</button>
-{#if open}
-  <Sheet
-    title={$cloud.email
-      ? "Account & sync"
-      : mode === "reset"
+{#if setup}
+  <section class="welcome stack">
+    <h1>Attune</h1>
+    <h2>
+      {mode === "reset"
         ? "Reset password"
         : mode === "create"
           ? "Create account"
-          : "Sign in to sync"}
-    {close}
-  >
+          : "Sign in to continue"}
+    </h2>
     {#if !configured}
-      <p>
-        Cloud sync isn’t set up in this build. You can still use Attune on this
-        device and export a backup in Settings.
+      <p role="alert">
+        Firebase is missing from this build. Configure the three Firebase web
+        variables and rebuild to sign in.
       </p>
-      <button class="primary" onclick={close}>Continue on this device</button>
-    {:else if $cloud.email}
-      <strong>{$cloud.email}</strong>
-      {#if $cloud.conflict}
-        <p>
-          Your device and account have different records. Sync is paused. The
-          copy you choose will replace the other one.
-        </p>
-        <small
-          >Export a backup in Settings first if you need to keep both.</small
-        >
-        <button disabled={$cloud.busy} onclick={() => sync("pull")}
-          >Replace device records with cloud copy</button
-        >
-        <button disabled={$cloud.busy} onclick={() => sync("push")}
-          >Replace cloud records with device copy</button
-        >
-      {:else}
-        <p role="status">{$cloud.busy ? "Syncing…" : $cloud.message}</p>
-        <button class="primary" disabled={$cloud.busy} onclick={() => sync()}
-          >Sync now</button
+    {:else}
+      {#if $cloud.error}<p role="alert">{$cloud.error}</p>{/if}
+      {#if retryGoogle && Capacitor.getPlatform() === "android"}
+        <button
+          class="secondary"
+          disabled={$cloud.busy}
+          onclick={() => choose("google", true)}
+          >Try alternate Google picker</button
         >
       {/if}
-      <small
-        >Signing out stops sync. Records stay on this device and in your
-        account.</small
-      >
-      <button
-        disabled={$cloud.busy}
-        onclick={async () => {
-          try {
-            await disconnect();
-            close();
-          } catch {
-            issue = "Couldn’t sign out. Try again.";
-          }
-        }}>Sign out</button
-      >
-    {:else}
+
       {#if mode !== "reset"}
         <small
           >With her permission, sync her name, periods, check-ins, care list and
@@ -196,11 +143,96 @@
           >{/if}
       </div>
     {/if}
-    {#if issue || $cloud.error}<p role="alert">{issue || $cloud.error}</p>{/if}
-  </Sheet>
+  </section>
+{:else}
+  <button
+    class="account"
+    type="button"
+    onclick={() => {
+      mode = "login";
+      open = true;
+    }}
+  >
+    {#if $cloud.error || $cloud.conflict}<CloudOff
+      />{:else if $cloud.email}<CloudCheck />{:else}<Cloud />{/if}
+    <span
+      >Account & sync<small
+        >{$cloud.conflict
+          ? "Choose which records to keep"
+          : $cloud.error
+            ? "Sync paused"
+            : $cloud.busy
+              ? "Syncing…"
+              : $cloud.email}</small
+      ></span
+    >
+    <ChevronRight />
+  </button>
+  {#if open}
+    <Sheet title="Account & sync" {close}>
+      <strong>{$cloud.email}</strong>
+      {#if $cloud.conflict}
+        <p>
+          Your device and account have different records. Sync is paused. The
+          copy you choose will replace the other one.
+        </p>
+        <small
+          >Export a backup in Settings first if you need to keep both.</small
+        >
+        <button disabled={$cloud.busy} onclick={() => sync("pull")}
+          >Replace device records with cloud copy</button
+        >
+        <button disabled={$cloud.busy} onclick={() => sync("push")}
+          >Replace cloud records with device copy</button
+        >
+      {:else}
+        <p role="status">{$cloud.busy ? "Syncing…" : $cloud.message}</p>
+        <button class="primary" disabled={$cloud.busy} onclick={() => sync()}
+          >Sync now</button
+        >
+      {/if}
+      <small
+        >Signing out stops sync. Records stay on this device and in your
+        account.</small
+      >
+      <button
+        disabled={$cloud.busy}
+        onclick={async () => {
+          try {
+            await disconnect();
+            close();
+          } catch {
+            issue = "Couldn’t sign out. Try again.";
+          }
+        }}>Sign out</button
+      >
+
+      {#if issue || $cloud.error}<p role="alert">
+          {issue || $cloud.error}
+        </p>{/if}
+    </Sheet>
+  {/if}
 {/if}
 
 <style>
+  .welcome {
+    overflow: auto;
+    padding: calc(var(--top) + 24px) 22px calc(var(--bottom) + 24px);
+    margin-block: auto;
+  }
+  .welcome h1 {
+    flex: none;
+    color: var(--accent);
+    font-size: 1.15rem;
+    letter-spacing: -0.02em;
+  }
+  .welcome h2 {
+    font-size: 1.85rem;
+  }
+  .welcome > :global(*) {
+    flex-shrink: 0;
+  }
+
   .providers {
     display: grid;
     gap: 10px;
@@ -260,10 +292,7 @@
     font-weight: 500;
     margin-top: 2px;
   }
-  .account.setup {
-    background: var(--card);
-    padding-block: 13px;
-  }
+
   .row .link {
     padding-inline: 0;
     font-size: 15px;

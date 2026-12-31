@@ -14,7 +14,36 @@ import {
   type UserSettings,
 } from "./cycleEngine";
 
-const STORAGE_KEY = "partner_cycle_v2";
+const legacyKey = "partner_cycle_v2";
+let storageKey = legacyKey;
+
+export async function hasLegacyRecords() {
+  return (
+    storageKey === legacyKey &&
+    cycleStore.getState().settings.onboarded &&
+    !!(await AsyncStorage.getItem(legacyKey))
+  );
+}
+export async function loadAccount(uid: string, migrate: boolean) {
+  await writes;
+  const key = legacyKey + "." + uid;
+  let raw = await AsyncStorage.getItem(key);
+  if (!raw && migrate) {
+    raw = await AsyncStorage.getItem(legacyKey);
+    if (raw) {
+      parseData(raw);
+      await AsyncStorage.setItem(key, raw);
+      await AsyncStorage.removeItem(legacyKey);
+    }
+  }
+  const records = raw ? parseData(raw) : cycleStore.getInitialState();
+  storageKey = key;
+  cycleStore.setState({
+    ...snapshot(records),
+    hydrated: true,
+    saveStatus: "idle",
+  });
+}
 
 import {
   parseData,
@@ -78,12 +107,13 @@ export async function waitForSave() {
     throw Error("Local save failed");
 }
 function persist() {
+  const key = storageKey;
   const current = ++revision;
   const raw = JSON.stringify(snapshot(cycleStore.getState()));
   cycleStore.setState({ saveStatus: "saving" });
   writes = writes.then(async () => {
     try {
-      await AsyncStorage.setItem(STORAGE_KEY, raw);
+      await AsyncStorage.setItem(key, raw);
       if (current === revision) cycleStore.setState({ saveStatus: "saved" });
     } catch {
       if (current === revision) cycleStore.setState({ saveStatus: "error" });
@@ -162,7 +192,7 @@ export const cycleStore = create<AppState>((set, get) => ({
   hydrate: async () => {
     set({ loadFailed: false });
     try {
-      const raw = await AsyncStorage.getItem(STORAGE_KEY);
+      const raw = await AsyncStorage.getItem(storageKey);
       const previous = await AsyncStorage.getItem("attune.design.v1");
       if (previous) {
         const old = JSON.parse(previous);
@@ -202,7 +232,7 @@ export const cycleStore = create<AppState>((set, get) => ({
           checkIns,
           theme: old.dark ? "dark" : "light",
         };
-        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(imported));
+        await AsyncStorage.setItem(storageKey, JSON.stringify(imported));
         await AsyncStorage.removeItem("attune.design.v1");
         set({ ...imported, hydrated: true });
         return;

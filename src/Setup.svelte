@@ -153,7 +153,7 @@
       <ArrowRight size={18} /></button
     >
   </form>
-  {#if !step}<Account setup /><button class="link" onclick={restore}
+  {#if !step}<Account /><button class="link" onclick={restore}
       >Restore a backup</button
     >{/if}
 </div>

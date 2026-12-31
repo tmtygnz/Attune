@@ -43,6 +43,12 @@ jobs:
           VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
         run: |
+          for name in VITE_FIREBASE_API_KEY VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_APP_ID; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing repository variable $name. Sign-in is required."
+              exit 1
+            fi
+          done
           bun run sync
           test -s android/app/src/main/assets/public/index.html
       - name: Set up Android SDK and install API 36

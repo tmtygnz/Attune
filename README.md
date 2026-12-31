@@ -41,7 +41,7 @@ bun run build
 bun run test:mobile
 ```
 
-The mobile smoke test uses installed Edge on Windows. On other systems run bunx playwright install chromium first. It loads the production bundle in a temporary browser context and intercepts the OpenRouter request with a sample response.
+The mobile smoke test uses installed Edge on Windows. On other systems run bunx playwright install chromium first. It builds a separate bundle with dummy Firebase values and intercepts Firebase and OpenRouter requests in a temporary browser context.
 
 Run bun run sync to rebuild and copy the site into Android. Local Android compilation is optional and requires JDK 21 and Android SDK 36. With a device or emulator connected, run bun run android.
 
@@ -51,9 +51,9 @@ Periods and check-ins use Capacitor Preferences. The Android API key uses secure
 
 Phase and mood estimates are uncertain. Hormone curves are illustrative. Do not use forecasts for contraception.
 
-## Optional Firebase sync
+## Required Firebase sign-in
 
-The default build works locally. To enable **Sign in to sync**, use a dedicated Firebase project and register a web app for both browser and Capacitor builds.
+Sign-in is required before setup, restore or tracker access. Existing Firebase sessions persist across restarts. Use a dedicated Firebase project and register a web app for both browser and Capacitor builds.
 
 1. Enable Email/Password in Firebase Authentication. Create a Cloud Firestore database in production mode.
 2. Publish the owner-only rules from `firestore.rules` before signing in. Use the Firebase console or run `firebase deploy --only firestore:rules --project YOUR_PROJECT_ID` from this folder. Review existing rules before replacing any shared configuration.
@@ -67,11 +67,11 @@ The default build works locally. To enable **Sign in to sync**, use a dedicated 
 4. Add the same three names and values under GitHub repository Settings → Secrets and variables → Actions → Variables for APK builds. Restart the dev server or rebuild. Use HTTPS or localhost.
 5. Test with sample records and two separate accounts. Confirm one account cannot read or write another account's document before entering private information.
 
-With permission, sign in on the first setup screen or in Settings. A new account syncs when setup finishes. A returning account can restore a saved profile without repeating setup. Each account has one versioned snapshot in `users/{uid}` containing profile, theme, periods, check-ins and care tasks. Predictions are recalculated locally. The snapshot is readable by project administrators and is not end-to-end encrypted. Keep it under 1 MB. Never include OpenRouter credentials, chat or record access in a backup.
+Sign in before setup. Settings includes sync and sign-out controls. Device records and Guide credentials are scoped by account. Existing users need to re-enter Guide credentials. A new account syncs when setup finishes. A returning account can restore a saved profile without repeating setup. Each account has one versioned snapshot in `users/{uid}` containing profile, theme, periods, check-ins and care tasks. Predictions are recalculated locally. The snapshot is readable by project administrators and is not end-to-end encrypted. Keep it under 1 MB. Never include OpenRouter credentials, chat or record access in a backup.
 
 Sync runs after local saves, on reconnect, on return to the app and once a minute while visible. If both copies changed, choose one in Settings → Account & sync. Export a backup first. The copies are not merged. Sign-out leaves records on the device. Deleting device data signs out and leaves Firebase data intact. To remove a cloud copy, sign out on every device and delete the user's Firestore document separately.
 
-For the mocked integration test set the three build variables to dummy values (project ID `demo-attune`), run `bun run build --outDir .preview/firebase-test`, then `node tests/firebase.mjs`. The test intercepts all browser requests. It exercises the SDK and app, not deployed rules.
+Run `bun run test:mobile` to check the sign-in gate, simulated Android picker recovery, sync, and tracker flows. Verify deployed rules and real provider credentials separately.
 
 ### Google and Apple sign-in
 

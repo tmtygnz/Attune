@@ -17,7 +17,11 @@ import {
   type Auth,
 } from "firebase/auth";
 
-export async function social(auth: Auth, provider: "google" | "apple") {
+export async function social(
+  auth: Auth,
+  provider: "google" | "apple",
+  alternate = false,
+) {
   const apple = new OAuthProvider("apple.com");
   apple.addScope("email");
   if (!Capacitor.isNativePlatform()) {
@@ -29,9 +33,22 @@ export async function social(auth: Auth, provider: "google" | "apple") {
   }
   const { FirebaseAuthentication } =
     await import("@capacitor-firebase/authentication");
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const { credential } =
     provider === "google"
-      ? await FirebaseAuthentication.signInWithGoogle()
+      ? await Promise.race([
+          FirebaseAuthentication.signInWithGoogle({
+            skipNativeAuth: true,
+            useCredentialManager: !alternate,
+            scopes: [],
+          }),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(
+              () => reject(new Error("Google picker timed out")),
+              60000,
+            );
+          }),
+        ]).finally(() => clearTimeout(timer))
       : await FirebaseAuthentication.signInWithApple({ scopes: ["email"] });
   try {
     if (!credential?.idToken || (provider === "apple" && !credential.nonce))

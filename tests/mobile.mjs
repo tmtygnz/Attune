@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync } from "node:fs";
-import path from "node:path";
+import { mkdirSync } from "node:fs";
+import { mockCloud } from "./mock-cloud.mjs";
 const browser = await chromium.launch(
   process.platform === "win32" ? { channel: "msedge" } : {},
 );
@@ -15,7 +15,7 @@ page.on("pageerror", (e) => {
   errors.push(e.message);
   console.error(e.message);
 });
-page.setDefaultTimeout(3500);
+page.setDefaultTimeout(10000);
 mkdirSync(".preview", { recursive: true });
 const shot = async (name) => {
   await page.waitForTimeout(name === "setup" ? 1150 : 450);
@@ -27,17 +27,14 @@ const label = (name) => page.getByLabel(name, { exact: true });
 const text = (s) => page.getByText(s, { exact: true }).first();
 let raw = "";
 try {
-  await page.route("http://localhost/**", (route) => {
-    const uri = new URL(route.request().url());
-    const file = path.resolve(
-      "dist",
-      uri.pathname === "/" ? "index.html" : uri.pathname.slice(1),
-    );
-    return file.startsWith(path.resolve("dist") + path.sep) && existsSync(file)
-      ? route.fulfill({ path: file })
-      : route.abort();
-  });
+  const fixture = await mockCloud(page);
+  async function login() {
+    await label("Email").fill(fixture.email);
+    await label("Password").fill("sample-password");
+    await click("Sign in & sync");
+  }
   await page.goto("http://localhost/");
+  await login();
   await label("Her name or nickname").fill("Mia");
   await shot("setup");
   await click("Continue");
@@ -135,6 +132,8 @@ try {
   await click("Settings");
   await click("Delete all data");
   await click("Yes, delete");
+  fixture.raw = "";
+  await login();
   await click("Restore a backup");
   await label("Paste backup").fill(raw);
   await click("Review backup");

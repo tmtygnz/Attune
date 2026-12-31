@@ -1,9 +1,14 @@
 import { Capacitor } from "@capacitor/core";
 import { Preferences } from "@capacitor/preferences";
 import { SecureStorage } from "@aparajita/capacitor-secure-storage";
-const key = "attune.openrouter",
+let key = "attune.openrouter",
   permission = "attune.guide.recordAccess";
 let session: string | null = null;
+export function selectCredentials(account:string) {
+  session = null;
+  key = "attune.openrouter." + account;
+  permission = "attune.guide.recordAccess." + account;
+}
 export async function readKey() {
   return Capacitor.isNativePlatform() ? SecureStorage.getItem(key) : session;
 }

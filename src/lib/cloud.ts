@@ -1,7 +1,12 @@
 import { parseData, snapshot } from "./backup";
-import { cycleStore, waitForSave } from "./storage";
+import {
+  cycleStore,
+  waitForSave,
+  loadAccount,
+  hasLegacyRecords,
+} from "./storage";
 import { direction } from "./direction";
-import { saveAccess } from "./credentials";
+import { saveAccess, selectCredentials } from "./credentials";
 import { writable, get } from "svelte/store";
 
 const env = (import.meta as ImportMeta & { env: Record<string, string> }).env;
@@ -23,6 +28,8 @@ const status = {
   message: "",
 };
 export const cloud = writable({ ...status });
+export const signedIn = writable(false);
+export const checking = writable(true);
 export const imports = writable(0);
 let pending: string | undefined;
 let active = "";
@@ -40,6 +47,15 @@ async function init() {
   const app = initializeApp(config);
   const auth = initializeAuth(app, { persistence: indexedDBLocalPersistence });
   await auth.authStateReady();
+  auth.onAuthStateChanged((user) => {
+    if (active && user?.uid !== active) {
+      generation++;
+      active = "";
+      pending = undefined;
+      signedIn.set(false);
+      cloud.set({ ...status, error: "Your session changed. Sign in again." });
+    }
+  });
   return { ...sdk, auth, db: getFirestore(app) };
 }
 let client: ReturnType<typeof init> | undefined;
@@ -74,7 +90,8 @@ function fail(e: unknown, google = false) {
   if (/database (default) does not exist/i.test(String(e))) {
     patch({
       busy: false,
-      error: "Signed in. Sync needs a (default) Firestore database. Create it in Firebase, then tap Sync now.",
+      error:
+        "Signed in. Sync needs a (default) Firestore database. Create it in Firebase, then tap Sync now.",
     });
     return;
   }
@@ -104,6 +121,8 @@ function fail(e: unknown, google = false) {
 }
 function googleError(e: unknown) {
   const detail = String((e as Error)?.message ?? e);
+  if (/timed out/i.test(detail))
+    return "Google didn’t return a result. Try the alternate picker.";
   if (
     /developer_error|28444|\b10:|not configured|configuration error/i.test(
       detail,
@@ -120,6 +139,7 @@ export async function login(
   email: string,
   password: string,
   mode: "create" | "login" | "reset" | "google" | "apple",
+  alternate = false,
 ) {
   if (!configured || get(cloud).busy || active) return;
   const id = generation;
@@ -140,7 +160,7 @@ export async function login(
     }
     const { user } =
       mode === "google" || mode === "apple"
-        ? await social(auth, mode)
+        ? await social(auth, mode, alternate)
         : await (
             mode === "create"
               ? createUserWithEmailAndPassword
@@ -150,29 +170,59 @@ export async function login(
       await auth.signOut();
       return;
     }
-    localStorage.setItem(marker, JSON.stringify({ uid: user.uid, base: null }));
-    active = user.uid;
-    patch({
-      email: user.email || user.displayName || "Signed in",
-      busy: false,
-    });
-    await sync();
+    await enter(user);
   } catch (e) {
     if (
       /cancel|popup-closed/i.test(
         String((e as { code?: string }).code) + String(e),
       )
     ) {
-      cloud.set({ ...status });
+      cloud.set({
+        ...status,
+        error: "Sign-in didn’t finish. Try again or use email.",
+      });
       return;
     }
     fail(e, mode === "google");
+  }
+}
+async function enter(user: {
+  uid: string;
+  email: string | null;
+  displayName: string | null;
+}) {
+  const id = generation;
+  const previous = JSON.parse(localStorage.getItem(marker) || "null");
+  const returning = previous?.uid === user.uid;
+  const migrate =
+    returning ||
+    (!previous &&
+      (await hasLegacyRecords()) &&
+      window.confirm(
+        "Move existing local records into this account and sync them? Cancel to leave them separate.",
+      ));
+  await loadAccount(config.projectId + "." + user.uid, migrate);
+  if (id !== generation || (await connect()).auth.currentUser?.uid !== user.uid)
+    return;
+  selectCredentials(config.projectId + "." + user.uid);
+  if (!returning) {
+    localStorage.setItem(marker, JSON.stringify({ uid: user.uid, base: null }));
+  }
+  active = user.uid;
+  patch({ email: user.email || user.displayName || "Signed in", busy: false });
+  checking.set(true);
+  signedIn.set(true);
+  try {
+    await sync();
+  } finally {
+    checking.set(false);
   }
 }
 export async function disconnect() {
   generation++;
   active = "";
   pending = undefined;
+  signedIn.set(false);
   clearTimeout(timer);
   localStorage.removeItem(marker);
   cloud.set({ ...status });
@@ -254,6 +304,13 @@ export async function sync(choice?: "push" | "pull") {
   }
 }
 export async function startSync() {
+  try {
+    await resume();
+  } finally {
+    checking.set(false);
+  }
+}
+async function resume() {
   if (!configured || cycleStore.getState().loadFailed) return;
   cycleStore.subscribe((s, old) => {
     if (active && s.saveStatus === "saved" && old.saveStatus !== "saved")
@@ -277,12 +334,7 @@ export async function startSync() {
       patch({ busy: false, error: "Sign in again to resume sync." });
       return;
     }
-    active = user.uid;
-    patch({
-      email: user.email || user.displayName || "Signed in",
-      busy: false,
-    });
-    await sync();
+    await enter(user);
   } catch (e) {
     fail(e);
   }

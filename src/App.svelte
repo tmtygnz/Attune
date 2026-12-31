@@ -1,5 +1,6 @@
 <script lang="ts">
-  import {startSync} from "./lib/cloud";
+  import Account from "./Account.svelte";
+  import { signedIn, checking, startSync } from "./lib/cloud";
   import { onMount } from "svelte";
   import { App as NativeApp } from "@capacitor/app";
   import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
@@ -32,6 +33,12 @@
     sub = $state(""),
     historyDate = $state(""),
     main = $state<HTMLElement>();
+  $effect(() => {
+    if (!$signedIn) {
+      sub = "";
+      tab = 0;
+    }
+  });
   function go(i: number) {
     touch();
     tab = i;
@@ -77,11 +84,18 @@
 
 <div class="shell">
   {#if $data.loadFailed}<div class="card">
-      Couldn’t read local records.<button onclick={$data.hydrate}
-        >Try again</button
+      Couldn’t read local records.<button
+        onclick={() => void $data.hydrate().then(startSync)}>Try again</button
       >
     </div>
-  {:else if !$data.hydrated}<h1>Attune</h1>
+  {:else if !$data.hydrated || ($checking && !$signedIn)}<h1>Attune</h1>
+  {:else if !$signedIn}<Account setup />
+  {:else if !$data.settings.onboarded && $checking && !sub}<div
+      class="card"
+      role="status"
+    >
+      Signed in. Checking for saved records…
+    </div>
   {:else if !$data.settings.onboarded && !sub}<Setup
       restore={() => open("Restore")}
     />
@@ -95,7 +109,12 @@
         </div>{/if}
       <h1>
         {sub ||
-          [dayView?.viewTitle() ?? "Today", "Cycle", "Care for " + $data.settings.name, "Guide"][tab]}
+          [
+            dayView?.viewTitle() ?? "Today",
+            "Cycle",
+            "Care for " + $data.settings.name,
+            "Guide",
+          ][tab]}
       </h1>
       {#if !sub}<button
           class="icon"
@@ -113,7 +132,10 @@
           finish={() => go(0)}
         />
       {:else if sub === "Past periods"}<History initial={historyDate} />
-      {:else if tab === 0}<Today bind:this={dayView} history={() => open("Past periods")} />
+      {:else if tab === 0}<Today
+          bind:this={dayView}
+          history={() => open("Past periods")}
+        />
       {:else if tab === 1}<Cycle
           history={(date = "") => open("Past periods", date)}
         />
