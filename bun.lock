@@ -12,6 +12,7 @@
         "@capacitor/core": "^8.0.0",
         "@capacitor/haptics": "^8.0.0",
         "@capacitor/preferences": "^8.0.0",
+        "@capacitor/push-notifications": "8",
         "@fontsource-variable/figtree": "^6.0.0",
         "@lucide/svelte": "0.545.0",
         "date-fns": "^4.1.0",
@@ -54,6 +55,8 @@
     "@capacitor/keyboard": ["@capacitor/keyboard@8.0.7", "", { "peerDependencies": { "@capacitor/core": ">=8.0.0" } }, "sha512-FRNTa327FMv2BGxnXTjoIv5LBI5N0ITsFTGG53yF90zC+TdUBPUsB5IyH/73+Du4Xq0Xn42y5AbZ8FllshLiNg=="],
 
     "@capacitor/preferences": ["@capacitor/preferences@8.0.2", "", { "peerDependencies": { "@capacitor/core": ">=8.0.0" } }, "sha512-TPiMX0llV0buzwFXfEW/fZv1qxJY5fuqWBuJ/wGXOz8uszfjzMSSB9JK1H+QGJdBB1exrr1Xnez2CpC7g9+F0g=="],
+
+    "@capacitor/push-notifications": ["@capacitor/push-notifications@8.1.4", "", { "peerDependencies": { "@capacitor/core": ">=8.0.0" } }, "sha512-IX4xB+CW2TFnXLuPvhp6bqUc2sX7PEi3ePEu4A5lIyRaLU1p+XkU4qXE4oVy+CZVLoZidqyR7XixKmjNP/Cpyg=="],
 
     "@esbuild/aix-ppc64": ["@esbuild/aix-ppc64@0.28.2", "", { "os": "aix", "cpu": "ppc64" }, "sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ=="],
 

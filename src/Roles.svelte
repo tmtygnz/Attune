@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Together from "./Together.svelte";
   import { Check, ChevronRight } from "@lucide/svelte";
   import Shape from "./Shape.svelte";
   import Garden from "./Garden.svelte";
@@ -55,7 +56,7 @@
   {#if !compact}
     {#if restore}<button class="link" onclick={restore}>Restore a backup</button
       >{/if}
-    <Account />
+    <Together setup /><Account />
   {/if}
 </section>
 

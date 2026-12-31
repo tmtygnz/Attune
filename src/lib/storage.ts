@@ -394,3 +394,7 @@ export const cycleStore = create<AppState>((set, get) => ({
     persist();
   },
 }));
+export async function forgetPair(account: string, id: string) {
+  await writes;
+  await AsyncStorage.removeItem(legacyKey + "." + account + ".pair." + id);
+}

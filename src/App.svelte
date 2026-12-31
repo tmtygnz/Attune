@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { link } from "./lib/partners";
+  import Garden from "./Garden.svelte";
   import Account from "./Account.svelte";
-  import { signedIn, checking, startSync } from "./lib/cloud";
+  import { cloud, signedIn, checking, startSync } from "./lib/cloud";
   import { onMount } from "svelte";
   import { App as NativeApp } from "@capacitor/app";
   import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
@@ -35,7 +37,15 @@
     historyDate = $state(""),
     main = $state<HTMLElement>();
   $effect(() => {
-    if (!$signedIn) {
+    if (
+      !$signedIn ||
+      (!$data.settings.onboarded &&
+        sub &&
+        sub !== "Restore" &&
+        !$cloud.busy &&
+        !$checking &&
+        !$link)
+    ) {
       sub = "";
       tab = 0;
     }
@@ -89,14 +99,14 @@
         onclick={() => void $data.hydrate().then(startSync)}>Try again</button
       >
     </div>
-  {:else if !$data.hydrated || ($checking && !$signedIn)}<h1>Attune</h1>
-  {:else if !$signedIn}<Account setup />
-  {:else if (!$data.settings.onboarded || !$data.settings.role) && $checking && !sub}<div
-      class="card"
-      role="status"
-    >
-      Signed in. Checking for saved records…
+  {:else if !$data.hydrated || $checking}<div class="welcome" role="status">
+      <Garden />
+      <h1>Attune</h1>
+      <small
+        >{$signedIn ? "Checking for saved records…" : "Getting ready…"}</small
+      >
     </div>
+  {:else if !$signedIn}<Account setup />
   {:else if !$data.settings.role && !sub}<Roles
       restore={$data.settings.onboarded ? undefined : () => open("Restore")}
     />
@@ -133,20 +143,20 @@
         >Couldn’t save. Tap to retry.</button
       >{/if}
     <main bind:this={main} class={{ chat: tab === 3 && !sub }}>
-      {#if sub === "Settings" || sub === "Restore"}<Settings
-          restoreOnly={sub === "Restore"}
-          finish={() => go(0)}
-        />
-      {:else if sub === "Past periods"}<History initial={historyDate} />
-      {:else if tab === 0}<Today
-          bind:this={dayView}
-          history={() => open("Past periods")}
-        />
-      {:else if tab === 1}<Cycle
-          history={(date = "") => open("Past periods", date)}
-        />
-      {:else if tab === 2}<Care />
-      {:else}<Guide settings={() => open("Settings")} />{/if}
+      {#key $link}{#if sub === "Settings" || sub === "Restore"}<Settings
+            restoreOnly={sub === "Restore"}
+            finish={() => go(0)}
+          />
+        {:else if sub === "Past periods"}<History initial={historyDate} />
+        {:else if tab === 0}<Today
+            bind:this={dayView}
+            history={() => open("Past periods")}
+          />
+        {:else if tab === 1}<Cycle
+            history={(date = "") => open("Past periods", date)}
+          />
+        {:else if tab === 2}<Care />
+        {:else}<Guide settings={() => open("Settings")} />{/if}{/key}
     </main>
     {#if $data.settings.onboarded}
       <nav aria-label="Main">
@@ -168,3 +178,37 @@
     {/if}
   {/if}
 </div>
+
+<style>
+  .welcome {
+    min-height: 80dvh;
+    display: grid;
+    align-content: center;
+    grid-template-columns: 100%;
+    justify-items: center;
+    gap: 12px;
+  }
+  .welcome h1 {
+    font-size: 2.6rem;
+    letter-spacing: -0.055em;
+  }
+  .welcome:after {
+    content: "";
+    background: linear-gradient(90deg, #ef997e, #f1c353, #81cf9b, #9e94ec);
+    height: 4px;
+    width: 78px;
+    border-radius: 20px;
+    margin-top: 10px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .welcome:after {
+      animation: breathe 1.15s ease-in-out infinite alternate;
+    }
+  }
+  @keyframes breathe {
+    from {
+      transform: scaleX(0.4);
+      opacity: 0.5;
+    }
+  }
+</style>

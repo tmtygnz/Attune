@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { Copy, Check } from "@lucide/svelte";
+  import { call, link } from "./lib/partners";
+  let busy = $state(false);
+  import { Bell, Check } from "@lucide/svelte";
   let { self }: { self: boolean } = $props();
   const ideas = $derived([
     [
@@ -21,12 +23,16 @@
     drafts = $state<string[]>([]),
     result = $state("");
   const message = $derived(drafts[selected] ?? ideas[selected][1]);
-  async function copy() {
+  async function send() {
+    busy = true;
+    result = "";
     try {
-      await navigator.clipboard.writeText(message);
-      result = "Copied";
-    } catch {
-      result = "Select the text above to copy it.";
+      await call("notify", { text: message.trim(), link: $link });
+      result = "Sent";
+    } catch (e) {
+      result = e instanceof Error ? e.message : "Try again.";
+    } finally {
+      busy = false;
     }
   }
 </script>
@@ -36,6 +42,7 @@
   <small>Choose a starting point. Edit it before you share.</small>
   <div class="chips">
     {#each ideas as idea, i}<button
+        disabled={busy}
         aria-pressed={selected === i}
         class={{ chosen: selected === i }}
         onclick={() => {
@@ -47,16 +54,26 @@
   <textarea
     aria-label="Message to my partner"
     rows="4"
+    maxlength="300"
+    disabled={busy}
     value={message}
     oninput={(e) => {
       drafts[selected] = e.currentTarget.value;
       result = "";
     }}
   ></textarea>
-  <button class="secondary" disabled={!message.trim()} onclick={copy}
-    >{#if result === "Copied"}<Check />Copied{:else}<Copy />Copy message{/if}</button
+  <button
+    class="secondary"
+    disabled={!$link || busy || !message.trim()}
+    onclick={send}
+    >{#if result === "Sent"}<Check />Sent{:else}<Bell />{busy
+        ? "Sending…"
+        : "Send notification"}{/if}</button
   >
-  {#if result && result !== "Copied"}<small role="status">{result}</small>{/if}
+  {#if result && result !== "Sent"}<small role="status">{result}</small>{/if}
+  {#if !$link}<small
+      >Link your accounts in Settings to send notifications.</small
+    >{/if}
 </section>
 
 <style>

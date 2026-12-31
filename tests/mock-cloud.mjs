@@ -19,7 +19,8 @@ export async function mockCloud(page) {
     }),
     "test",
   ].join(".");
-  let raw = "";
+  let raw = "",
+    paired = "";
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("**/*", async (route) => {
@@ -48,18 +49,37 @@ export async function mockCloud(page) {
         expiresIn: "3600",
       });
     }
+    if (url.hostname.endsWith(".cloudfunctions.net")) {
+      const input = req.postDataJSON().data;
+      if (input.action === "join" && input.code === "1234567890ABCDEF") {
+        const copy = JSON.parse(raw);
+        copy.payload.settings.name = "Linked";
+        paired = JSON.stringify(copy);
+      } else if (input.action === "unlink" && input.link === "example") {
+        paired = "";
+      } else errors.push("unexpected callable");
+      return reply({ result: {} });
+    }
     if (url.hostname === "firestore.googleapis.com") {
       const body = req.postDataJSON(),
         time = new Date().toISOString();
       if (url.pathname.endsWith(":batchGet")) {
         const name = body.documents[0];
-        assert.ok(name.endsWith("/users/sample"));
+        const shared = name.endsWith("/pairs/example");
+        assert.ok(shared || name.endsWith("/users/sample"));
         return reply([
           raw
             ? {
                 found: {
                   name,
-                  fields: { records: { stringValue: raw } },
+                  fields: {
+                    records: { stringValue: shared ? paired : raw },
+                    ...(shared
+                      ? { owner: { stringValue: "person" } }
+                      : paired
+                        ? { link: { stringValue: "example" } }
+                        : {}),
+                  },
                   updateTime: time,
                   createTime: time,
                 },
@@ -70,7 +90,11 @@ export async function mockCloud(page) {
       }
       if (url.pathname.endsWith(":commit")) {
         for (const w of body.writes)
-          if (w.update) raw = w.update.fields.records.stringValue;
+          if (w.update) {
+            if (w.update.name.endsWith("/pairs/example"))
+              paired = w.update.fields.records.stringValue;
+            else raw = w.update.fields.records.stringValue;
+          }
         return reply({
           commitTime: time,
           writeResults: body.writes.map(() => ({ updateTime: time })),

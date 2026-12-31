@@ -1,8 +1,11 @@
+import { link, startLive, stopLive, notifications, push } from "./partners";
+import { sharedRecord, overlay } from "./shared";
 import { parseData, snapshot } from "./backup";
 import {
   cycleStore,
   waitForSave,
   loadAccount,
+  forgetPair,
   hasLegacyRecords,
 } from "./storage";
 import { direction } from "./direction";
@@ -49,6 +52,7 @@ async function init() {
   await auth.authStateReady();
   auth.onAuthStateChanged((user) => {
     if (active && user?.uid !== active) {
+      stopLive();
       generation++;
       active = "";
       pending = undefined;
@@ -209,6 +213,13 @@ async function enter(user: {
     localStorage.setItem(marker, JSON.stringify({ uid: user.uid, base: null }));
   }
   active = user.uid;
+  void startLive((await connect()).auth.app, user.uid, (changed) => {
+    if (changed) {
+      pending = undefined;
+      patch({ conflict: false });
+    }
+    schedule();
+  }).catch(() => {});
   patch({ email: user.email || user.displayName || "Signed in", busy: false });
   checking.set(true);
   signedIn.set(true);
@@ -219,6 +230,8 @@ async function enter(user: {
   }
 }
 export async function disconnect() {
+  if (get(push).enabled) await notifications(false);
+  stopLive();
   generation++;
   active = "";
   pending = undefined;
@@ -230,7 +243,11 @@ export async function disconnect() {
 }
 export async function sync(choice?: "push" | "pull") {
   const state = get(cloud);
-  if (!active || state.busy || (!choice && state.conflict)) return;
+  if (!active || (!choice && state.conflict)) return;
+  if (state.busy) {
+    schedule();
+    return;
+  }
   const id = generation,
     uid = active;
   const current = () => id === generation && uid === active;
@@ -242,18 +259,29 @@ export async function sync(choice?: "push" | "pull") {
     if (info?.uid !== uid || auth.currentUser?.uid !== uid)
       throw Error("Account changed");
     const ref = doc(db, "users", uid);
-    const raw = local();
+    const scope = get(link);
+    const read = () => (scope ? sharedRecord(cycleStore.getState()) : local());
+    const raw = read();
     const hash = await digest(raw);
     const result = await runTransaction(db, async (tx) => {
-      const remote = await tx.get(ref);
+      const personal = await tx.get(ref);
+      const next: string = personal.data()?.link || "";
+      const target = next ? doc(db, "pairs", next) : ref;
+      const remote = next ? await tx.get(target) : personal;
+      const role =
+        next && remote.data()?.owner === uid
+          ? ("self" as const)
+          : ("partner" as const);
       if (!current()) throw Error();
-      const other: string = remote.exists() ? remote.data().records : "";
-      if (remote.exists()) {
+      const other: string = remote.data()?.records ?? "";
+      if (other || next) {
         if (!other || typeof other !== "string")
           throw Error("Invalid snapshot");
         parseData(other, true);
       }
       const cloudHash = await digest(other);
+      if (next !== scope || (info.scope && info.scope !== next))
+        return { action: "switch", next, role, other, cloudHash };
       const action =
         choice && pending === cloudHash
           ? choice
@@ -261,11 +289,58 @@ export async function sync(choice?: "push" | "pull") {
       if (action === "push") {
         if (!raw || !current()) throw Error();
         parseData(raw, true);
-        tx.set(ref, { records: raw });
+        if (next) tx.update(target, { records: raw });
+        else tx.set(ref, { records: raw });
       }
-      return { action, other, cloudHash };
+      return { action, other, cloudHash, next, role };
     });
     if (!current()) return;
+    if (result.action === "switch") {
+      const account = config.projectId + "." + uid;
+      const previous = scope || info.scope;
+      if (previous !== result.next) await saveAccess(false);
+      const personalData = cycleStore.getState();
+      if (!current()) return;
+      await loadAccount(
+        account + (result.next ? ".pair." + result.next : ""),
+        false,
+      );
+      if (!current()) return;
+      link.set(result.next);
+      if (previous && previous !== result.next)
+        await forgetPair(account, previous);
+      if (!current()) return;
+      const cached = cycleStore.getState();
+      if (
+        result.next &&
+        previous === result.next &&
+        cached.settings.onboarded
+      ) {
+        patch({ busy: false });
+        await sync();
+        return;
+      }
+      if (result.other) {
+        const payload = result.next
+          ? overlay(
+              result.other,
+              result.role,
+              cached.settings.onboarded ? cached : personalData,
+            )
+          : parseData(result.other, true);
+        cycleStore.getState().restore(JSON.stringify({ version: 1, payload }));
+        await waitForSave();
+      }
+      if (!current()) return;
+      imports.update((n) => n + 1);
+      pending = undefined;
+      localStorage.setItem(
+        marker,
+        JSON.stringify({ uid, scope: result.next, base: result.cloudHash }),
+      );
+      patch({ busy: false, conflict: false, message: "Synced" });
+      return;
+    }
     if (result.action === "conflict") {
       pending = result.cloudHash;
       patch({ conflict: true, busy: false });
@@ -275,12 +350,25 @@ export async function sync(choice?: "push" | "pull") {
       if (!result.other) throw Error();
       if (info.base === null || choice) await saveAccess(false);
       if (!current()) return;
-      if (local() !== raw) {
+      if (read() !== raw) {
         patch({ busy: false });
         schedule();
         return;
       }
-      cycleStore.getState().restore(result.other);
+      cycleStore
+        .getState()
+        .restore(
+          scope
+            ? JSON.stringify({
+                version: 1,
+                payload: overlay(
+                  result.other,
+                  result.role,
+                  cycleStore.getState(),
+                ),
+              })
+            : result.other,
+        );
       imports.update((n) => n + 1);
       await waitForSave();
       if (!current()) return;
@@ -290,6 +378,7 @@ export async function sync(choice?: "push" | "pull") {
       marker,
       JSON.stringify({
         uid,
+        scope,
         base: result.action === "pull" ? result.cloudHash : hash,
       }),
     );
@@ -298,7 +387,7 @@ export async function sync(choice?: "push" | "pull") {
       conflict: false,
       message: local() ? "Synced" : "Finish setup to start syncing.",
     });
-    if (local() !== (result.action === "pull" ? result.other : raw)) schedule();
+    if (read() !== (result.action === "pull" ? result.other : raw)) schedule();
   } catch (e) {
     if (current()) fail(e);
   }

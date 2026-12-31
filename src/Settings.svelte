@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Together from "./Together.svelte";
+  import { link } from "./lib/partners";
   import Roles from "./Roles.svelte";
   import Account from "./Account.svelte";
   import { disconnect, imports } from "./lib/cloud";
@@ -82,8 +84,7 @@
 
 <div class="stack">
   {#if !restoreOnly}
-    <Account />
-    <Roles compact />
+    <Account /><Together />{#if !$link}<Roles compact />{/if}
     <label class="card switch-row"
       >Dark mode<input
         type="checkbox"
@@ -222,6 +223,7 @@
       >
       <button
         class="secondary"
+        disabled={!!$link}
         onclick={() => {
           raw = "";
           review = "";
@@ -230,8 +232,11 @@
         }}>Restore backup</button
       >
     </section>
-    <button class="danger" onclick={() => (modal = "Delete all data?")}
-      >Delete all data</button
+    {#if $link}<small>Disconnect before restoring or deleting data.</small
+      >{/if}<button
+      disabled={!!$link}
+      class="danger"
+      onclick={() => (modal = "Delete all data?")}>Delete all data</button
     >
   {:else}{@render importForm()}{/if}
 </div>
@@ -252,8 +257,10 @@
     ></textarea>
     {#if error || message}<p role="alert">{error || message}</p>{/if}
     {#if review}<b>{review}</b>{/if}
-    <button disabled={!raw.trim() || busy} class="primary" onclick={restore}
-      >{review ? "Replace records" : "Review backup"}</button
+    <button
+      disabled={!!$link || !raw.trim() || busy}
+      class="primary"
+      onclick={restore}>{review ? "Replace records" : "Review backup"}</button
     >
   </div>
 {/snippet}

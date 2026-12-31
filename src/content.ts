@@ -157,7 +157,7 @@ export const myQuestions = [
   [
     "Communication",
     "What can I share?",
-    "In Care, you can edit and copy a message. Your cycle records stay in your account.",
+    "Link accounts in Settings, then send a notification from Care.",
   ],
   GUIDE[9],
   [

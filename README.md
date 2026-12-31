@@ -56,7 +56,7 @@ Phase and mood estimates are uncertain. Hormone curves are illustrative. Do not 
 Sign-in is required before setup, restore or tracker access. Existing Firebase sessions persist across restarts. Use a dedicated Firebase project and register a web app for both browser and Capacitor builds.
 
 1. Enable Email/Password in Firebase Authentication. Create a Cloud Firestore database in production mode.
-2. Publish the owner-only rules from `firestore.rules` before signing in. Use the Firebase console or run `firebase deploy --only firestore:rules --project YOUR_PROJECT_ID` from this folder. Review existing rules before replacing any shared configuration.
+2. Publish the account and pair rules from `firestore.rules` before signing in. Use the Firebase console or run `firebase deploy --only firestore:rules --project YOUR_PROJECT_ID` from this folder. Review existing rules before replacing any shared configuration.
 3. Copy the public web app values into an ignored `.env.local` file. Never put a service account or admin credentials in the client.
 
    ```dotenv
@@ -69,7 +69,7 @@ Sign-in is required before setup, restore or tracker access. Existing Firebase s
 
 Sign in before setup. Settings includes sync and sign-out controls. Device records and Guide credentials are scoped by account. Existing users need to re-enter Guide credentials. A new account syncs when setup finishes. A returning account can restore a saved profile without repeating setup. Each account has one versioned snapshot in `users/{uid}` containing profile, theme, periods, check-ins and care tasks. Predictions are recalculated locally. The snapshot is readable by project administrators and is not end-to-end encrypted. Keep it under 1 MB. Never include OpenRouter credentials, chat or record access in a backup.
 
-Sync runs after local saves, on reconnect, on return to the app and once a minute while visible. If both copies changed, choose one in Settings → Account & sync. Export a backup first. The copies are not merged. Sign-out leaves records on the device. Deleting device data signs out and leaves Firebase data intact. To remove a cloud copy, sign out on every device and delete the user's Firestore document separately.
+Live listeners refresh the active profile and linked cycle. Sync also runs after local saves, on reconnect, on return to the app and once a minute while visible. If both copies changed, choose one in Settings → Account & sync. Export a backup first. The copies are not merged. Sign-out leaves records on the device. Deleting device data signs out and leaves Firebase data intact. To remove a cloud copy, sign out on every device and delete the user's Firestore document separately.
 
 Run `bun run test:mobile` to check the sign-in gate, simulated Android picker recovery, sync, and tracker flows. Verify deployed rules and real provider credentials separately.
 
@@ -82,3 +82,21 @@ For Apple, configure Sign in with Apple in an Apple Developer account. Associate
 For Android, first configure the stable preview keystore described above. The APK verification step prints certificate fingerprints. Register an Android app named app.attune.care.preview in Firebase and add its SHA-1 and SHA-256 fingerprints. Download a fresh google-services.json after enabling Google. Check that it includes a web OAuth client (client_type 3).
 
 Paste the full JSON into the GitHub Actions repository secret ATTUNE_GOOGLE_SERVICES_JSON and rebuild. Keep the three web variables above. For local Android builds place the file at android/app/google-services.json before running bun run sync. Without this file Android omits the native sign-in plugin and provider buttons. The web app needs no Android file. For release builds register app.attune.care and the release certificate separately.
+
+## Partner linking and Android notifications
+
+Use the same Firebase project for web, Android and Functions. Enable billing (Blaze), Firestore, Authentication and the Firebase Cloud Messaging API. The hourly scheduled function uses Cloud Scheduler. Review existing rules before deploying. From the repository root with Node 22, Bun and Firebase CLI access, run
+
+```sh
+bun install --frozen-lockfile
+npm ci --prefix functions
+npx firebase-tools login
+npx firebase-tools deploy --only "firestore:rules,functions" --project YOUR_PROJECT_ID
+```
+
+The predeploy build bundles the app’s prediction code into the Functions package. Redeploy after changes to the algorithm. GitHub Actions builds the APK separately. Set ATTUNE_GOOGLE_SERVICES_JSON for the Android package before rebuilding. Without that file, native push is excluded.
+
+1. In My cycle, finish setup and choose Settings → Create invite code. Send the code privately. It grants access to the first other signed-in account that redeems it within ten minutes. Cancel it or create another to invalidate it.
+2. On a second account, use I have an invite code during setup or My partner’s cycle in Settings. Both can edit cycle details, notes and check-ins in pairs/{id}. Each device computes the forecasts. Themes, Care lists and Guide credentials stay separate. Concurrent edits can require a choice in Account & sync.
+3. Each Android device can enable notifications and optionally morning forecasts. Open Care → For my partner → Send notification. Sent means Firebase accepted the request. Verify receipt on the other device. The forecast runs during the 8 am hour in the device time zone last registered, with a check-in reminder when history is insufficient. Messages and estimates can appear on lock screens.
+4. Either person can disconnect in Settings. This removes the shared document and returns its history to the cycle owner. The partner resumes their previous tracker. Disconnect before deleting a cloud account. Previously exported copies and offline devices cannot be remotely erased.

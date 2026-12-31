@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Together from "./Together.svelte";
   import Account from "./Account.svelte";
   import DateField from "./DateField.svelte";
   import { data, today, personal } from "./lib/state";
@@ -185,8 +186,9 @@
         <ArrowRight size={18} /></button
       >
     </form>{/key}
-  {#if !step}<Account /><button class="link" onclick={restore}
-      >Restore a backup</button
+  {#if !step}{#if !$personal}<Together setup />{/if}<Account /><button
+      class="link"
+      onclick={restore}>Restore a backup</button
     >{/if}
 </div>
 

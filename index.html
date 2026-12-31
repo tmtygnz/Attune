@@ -1,2 +1,36 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"/><meta name="theme-color" content="#050506"/><link rel="icon" href="/icon.png"/><title>Attune</title></head><body><div id="app"></div><script type="module" src="/src/main.ts"></script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#050506" />
+    <link rel="icon" href="/icon.png" />
+    <title>Attune</title>
+    <style>
+      body:has(#app:empty) {
+        background: #050506;
+      }
+      #app:empty::before {
+        content: "Attune";
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        color: white;
+        font: 700 42px system-ui;
+        letter-spacing: -2px;
+        background:
+          radial-gradient(circle at 46% 42%, #ef997e 0 7px, transparent 8px),
+          radial-gradient(circle at 50% 42%, #f1c353 0 7px, transparent 8px),
+          radial-gradient(circle at 54% 42%, #81cf9b 0 7px, transparent 8px);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
