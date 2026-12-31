@@ -3,7 +3,7 @@ const config: CapacitorConfig = {
   appId: "app.attune.care",
   appName: "Attune",
   webDir: "dist",
-  backgroundColor: "#10111c",
+  backgroundColor: "#050506",
   android: { allowMixedContent: false },
 };
 export default config;
