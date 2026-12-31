@@ -95,6 +95,9 @@ await page.route("**/*", async (route) => {
 });
 async function signIn() {
   await click("Sign in to sync");
+  for (const provider of ["Google", "Apple"]) {
+    await page.getByRole("button", { name: "Continue with " + provider }).waitFor();
+  }
   await field("Email", email);
   await field("Password", "test-password");
   await page.waitForTimeout(300);

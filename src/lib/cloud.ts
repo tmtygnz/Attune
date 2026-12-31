@@ -8,6 +8,9 @@ const env = (import.meta as ImportMeta & { env: Record<string, string> }).env;
 const config = {
   apiKey: env.VITE_FIREBASE_API_KEY,
   projectId: env.VITE_FIREBASE_PROJECT_ID,
+  authDomain:
+    env.VITE_FIREBASE_AUTH_DOMAIN ||
+    env.VITE_FIREBASE_PROJECT_ID + ".firebaseapp.com",
   appId: env.VITE_FIREBASE_APP_ID,
 };
 export const configured = Object.values(config).every(Boolean);
@@ -69,6 +72,12 @@ function schedule() {
 function fail(e: unknown) {
   const code = (e as { code?: string })?.code;
   const messages: Record<string, string> = {
+    "auth/popup-blocked": "Allow pop-ups for Attune, then try again.",
+    "auth/unauthorized-domain": "This site isn’t authorized for sign-in.",
+    "auth/operation-not-allowed": "This sign-in provider isn’t enabled yet.",
+    "auth/account-exists-with-different-credential":
+      "Use your original sign-in method for this email.",
+    "auth/missing-token": "Sign-in didn’t finish. Please try again.",
     "auth/invalid-credential": "Check your email and password.",
     "auth/email-already-in-use": "This email has an account. Try signing in.",
     "auth/weak-password": "Choose a stronger password.",
@@ -86,7 +95,7 @@ function fail(e: unknown) {
 export async function login(
   email: string,
   password: string,
-  mode: "create" | "login" | "reset",
+  mode: "create" | "login" | "reset" | "google" | "apple",
 ) {
   if (!configured || get(cloud).busy || active) return;
   const id = generation;
@@ -94,6 +103,7 @@ export async function login(
   try {
     const {
       auth,
+      social,
       sendPasswordResetEmail,
       createUserWithEmailAndPassword,
       signInWithEmailAndPassword,
@@ -104,20 +114,34 @@ export async function login(
       patch({ busy: false, message: "Check your inbox for a reset link." });
       return;
     }
-    const { user } = await (
-      mode === "create"
-        ? createUserWithEmailAndPassword
-        : signInWithEmailAndPassword
-    )(auth, email, password);
+    const { user } =
+      mode === "google" || mode === "apple"
+        ? await social(auth, mode)
+        : await (
+            mode === "create"
+              ? createUserWithEmailAndPassword
+              : signInWithEmailAndPassword
+          )(auth, email, password);
     if (id !== generation) {
       await auth.signOut();
       return;
     }
     localStorage.setItem(marker, JSON.stringify({ uid: user.uid, base: null }));
     active = user.uid;
-    patch({ email: user.email!, busy: false });
+    patch({
+      email: user.email || user.displayName || "Signed in",
+      busy: false,
+    });
     await sync();
   } catch (e) {
+    if (
+      /cancel|popup-closed/i.test(
+        String((e as { code?: string }).code) + String(e),
+      )
+    ) {
+      cloud.set({ ...status });
+      return;
+    }
     fail(e);
   }
 }
@@ -230,7 +254,10 @@ export async function startSync() {
       return;
     }
     active = user.uid;
-    patch({ email: user.email!, busy: false });
+    patch({
+      email: user.email || user.displayName || "Signed in",
+      busy: false,
+    });
     await sync();
   } catch (e) {
     fail(e);

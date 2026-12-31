@@ -30,6 +30,13 @@ jobs:
           bun install --frozen-lockfile
           bun run check
           bun run test
+      - name: Configure optional Android sign-in
+        env:
+          SERVICES: ${{ secrets.ATTUNE_GOOGLE_SERVICES_JSON }}
+        run: |
+          if [[ -n "$SERVICES" ]]; then
+            printf '%s' "$SERVICES" > android/app/google-services.json
+          fi
       - name: Bundle web app and sync Capacitor
         env:
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
@@ -57,7 +64,7 @@ jobs:
           unset DEBUG_KEY
           bash gradlew --no-daemon assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../Attune-preview.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify ../Attune-preview.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs ../Attune-preview.apk
       - uses: actions/upload-artifact@v6
         with:
           name: Attune-Android-${{ github.run_number }}

@@ -1,6 +1,19 @@
 <script lang="ts">
   import { Cloud, CloudCheck, ChevronRight, CloudOff } from "@lucide/svelte";
   import Sheet from "./Sheet.svelte";
+  import { Capacitor } from "@capacitor/core";
+  import { LoaderCircle } from "@lucide/svelte";
+  const socialAvailable =
+    !Capacitor.isNativePlatform() ||
+    Capacitor.isPluginAvailable("FirebaseAuthentication");
+  let provider = $state<"google" | "apple" | null>(null);
+  async function choose(method: "google" | "apple") {
+    provider = method;
+    password = "";
+    await login("", "", method);
+    provider = null;
+    if ($cloud.email && !$cloud.error && !$cloud.conflict) close();
+  }
   import { cloud, configured, login, sync, disconnect } from "./lib/cloud";
   let { setup = false }: { setup?: boolean } = $props();
   let open = $state(false),
@@ -104,12 +117,28 @@
       >
     {:else}
       {#if mode !== "reset"}
-        <p>Keep your records in sync across devices.</p>
         <small
-          >Only with her permission. Signing in syncs her name, periods,
-          check-ins, care list and preferences to your Firebase account. Your
-          Guide key and chats stay here.</small
+          >With her permission, sync her name, periods, check-ins, care list and
+          preferences. Your Guide key and chats stay here.</small
         >
+        {#if socialAvailable}
+          <div class="providers">
+            {#each ["google", "apple"] as method}
+              <button
+                class={method}
+                disabled={$cloud.busy}
+                aria-busy={provider === method}
+                onclick={() => choose(method === "google" ? "google" : "apple")}
+              >
+                {#if provider === method}<LoaderCircle
+                    aria-hidden="true"
+                  />{/if}
+                Continue with {method === "google" ? "Google" : "Apple"}
+              </button>
+            {/each}
+          </div>
+          <small class="divider">or use email</small>
+        {/if}
       {/if}
       <form class="stack" onsubmit={submit}>
         <label
@@ -138,7 +167,7 @@
           >
         {/if}
         <button class="primary" disabled={$cloud.busy}
-          >{$cloud.busy
+          >{$cloud.busy && !provider
             ? "Connecting…"
             : mode === "login"
               ? "Sign in & sync"
@@ -172,6 +201,48 @@
 {/if}
 
 <style>
+  .providers {
+    display: grid;
+    gap: 10px;
+  }
+  .providers button {
+    min-height: 50px;
+    border-radius: 999px;
+    border: 1px solid #89898f;
+    background: white;
+    color: #171719;
+    font-weight: 620;
+    transition:
+      transform 150ms ease-out,
+      opacity 150ms ease-out;
+  }
+  .providers .apple {
+    background: black;
+    color: white;
+  }
+  .providers button[aria-busy="true"] {
+    opacity: 1;
+  }
+  .providers :global(svg) {
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .divider::before,
+  .divider::after {
+    content: "";
+    height: 1px;
+    flex: 1;
+    background: var(--soft);
+  }
   .account {
     width: 100%;
     text-align: left;
