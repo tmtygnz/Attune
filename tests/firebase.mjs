@@ -25,6 +25,9 @@ async function signIn() {
       .getByRole("button", { name: "Continue with " + provider })
       .waitFor();
   }
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: ".preview/welcome.png" });
+  await click("Continue with email");
   await field("Email", email);
   await field("Password", "test-password");
   await page.waitForTimeout(300);

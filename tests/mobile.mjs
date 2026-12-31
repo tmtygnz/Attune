@@ -29,6 +29,7 @@ let raw = "";
 try {
   const fixture = await mockCloud(page);
   async function login() {
+    await click("Continue with email");
     await label("Email").fill(fixture.email);
     await label("Password").fill("sample-password");
     await click("Sign in & sync");
@@ -38,10 +39,17 @@ try {
   await label("Her name or nickname").fill("Mia");
   await shot("setup");
   await click("Continue");
+  await shot("start");
+  await click("Not sure");
+  await click("Continue");
+  await text("Step 3 of 3").waitFor();
+  await click("Back");
   await click("Yesterday");
   await click("Continue");
+  await shot("bleeding");
   await click("Still bleeding");
   await click("Continue");
+  await shot("regular");
   await click("Regular");
   await click("Show predictions");
   await click("Daily check-in");

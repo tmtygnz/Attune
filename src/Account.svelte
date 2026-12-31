@@ -2,11 +2,20 @@
   import { Cloud, CloudCheck, ChevronRight, CloudOff } from "@lucide/svelte";
   import Sheet from "./Sheet.svelte";
   import { Capacitor } from "@capacitor/core";
-  import { LoaderCircle } from "@lucide/svelte";
+  import Garden from "./Garden.svelte";
+  import { LoaderCircle, Mail, ChevronLeft, Eye, EyeOff } from "@lucide/svelte";
   const socialAvailable =
     !Capacitor.isNativePlatform() ||
     Capacitor.isPluginAvailable("FirebaseAuthentication");
   let provider = $state<"google" | "apple" | null>(null);
+  let emailOpen = $state(!socialAvailable),
+    reveal = $state(false);
+  function changeMode(next: "login" | "create" | "reset") {
+    mode = next;
+    password = "";
+    reveal = false;
+    cloud.update((s) => ({ ...s, error: "", message: "" }));
+  }
   let retryGoogle = $state(false);
   async function choose(method: "google" | "apple", alternate = false) {
     provider = method;
@@ -39,6 +48,18 @@
 
 {#if setup}
   <section class="welcome stack">
+    {#if emailOpen && socialAvailable}
+      <button
+        class="icon"
+        aria-label="Back to sign-in options"
+        disabled={$cloud.busy}
+        onclick={() => {
+          changeMode("login");
+          emailOpen = false;
+        }}><ChevronLeft /></button
+      >
+    {/if}
+    {#if !emailOpen}<Garden />{/if}
     <h1>Attune</h1>
     <h2>
       {mode === "reset"
@@ -47,6 +68,9 @@
           ? "Create account"
           : "Sign in to continue"}
     </h2>
+    {#if !emailOpen}<p>
+        Follow her cycle together and find small ways to help each day.
+      </p>{/if}
     {#if !configured}
       <p role="alert">
         Firebase is missing from this build. Configure the three Firebase web
@@ -63,85 +87,129 @@
         >
       {/if}
 
-      {#if mode !== "reset"}
-        <small
-          >With her permission, sync her name, periods, check-ins, care list and
-          preferences. Your Guide key and chats stay here.</small
-        >
-        {#if socialAvailable}
-          <div class="providers">
-            {#each ["google", "apple"] as method}
-              <button
-                class={method}
-                disabled={$cloud.busy}
-                aria-busy={provider === method}
-                onclick={() => choose(method === "google" ? "google" : "apple")}
-              >
-                {#if provider === method}<LoaderCircle
+      {#if !emailOpen}
+        <div class="providers">
+          {#each ["google", "apple"] as method}
+            <button
+              class={method}
+              disabled={$cloud.busy}
+              aria-busy={provider === method}
+              onclick={() => choose(method === "google" ? "google" : "apple")}
+            >
+              {#if provider === method}<LoaderCircle aria-hidden="true" />{/if}
+              {#if provider !== method}
+                {#if method === "google"}
+                  <svg viewBox="0 0 24 24" aria-hidden="true"
+                    ><path
+                      fill="#4285f4"
+                      d="M22.6 12.3c0-.8-.1-1.5-.2-2.2H12v4.2h6a5 5 0 0 1-2.2 3.3v2.8h3.6c2.1-2 3.2-4.7 3.2-8.1"
+                    /><path
+                      fill="#34a853"
+                      d="M12 23c3 0 5.5-1 7.4-2.6l-3.6-2.8c-1 .7-2.3 1.1-3.8 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1V17A11 11 0 0 0 12 23"
+                    /><path
+                      fill="#fbbc05"
+                      d="M5.8 14.2a7 7 0 0 1 0-4.4V7H2.1a11 11 0 0 0 0 10z"
+                    /><path
+                      fill="#ea4335"
+                      d="M12 5.3c1.7 0 3.2.6 4.3 1.7l3.2-3.1A10.7 10.7 0 0 0 12 1a11 11 0 0 0-9.9 6l3.7 2.8A6.6 6.6 0 0 1 12 5.3"
+                    /></svg
+                  >
+                {:else}<svg
+                    viewBox="0 0 24 24"
                     aria-hidden="true"
-                  />{/if}
-                Continue with {method === "google" ? "Google" : "Apple"}
-              </button>
-            {/each}
-          </div>
-          <small class="divider">or use email</small>
-        {/if}
-      {/if}
-      <form class="stack" onsubmit={submit}>
-        <label
-          >Email<input
-            required
-            type="email"
-            autocomplete="email"
-            bind:value={email}
-            placeholder="you@example.com"
-          /></label
+                    fill="currentColor"
+                    ><path
+                      d="M17 1c.2 2.7-2 5-4.6 5 .1-2.6 2.2-4.8 4.6-5ZM20.7 8.3c-3.5 2-3.2 7.1.7 8.6-1 2.5-2.8 6-5.1 6-1.5 0-2.2-.9-4.1-.9-1.8 0-2.8.9-4 .9C5.3 22.9 2 16.8 2 12.3 2 8.4 4.7 6 7.6 6c1.8 0 3.3 1 4.4 1s2.8-1.1 4.5-1.1c1.6 0 3.3.7 4.2 2.4Z"
+                    /></svg
+                  >{/if}
+              {/if}Continue with {method === "google" ? "Google" : "Apple"}
+            </button>
+          {/each}
+          <button
+            disabled={$cloud.busy}
+            class="email"
+            onclick={() => {
+              changeMode("login");
+              emailOpen = true;
+            }}><Mail />Continue with email</button
+          >
+        </div>
+        <small class="privacy"
+          >Only sync what she agrees to share. Her name, periods, check-ins,
+          care list and preferences sync across devices. Guide chats and keys
+          stay here.</small
         >
-        {#if mode !== "reset"}
+      {:else}
+        <p>
+          {mode === "reset"
+            ? "Enter your email to get a reset link."
+            : "Use your email to sync records with her permission."}
+        </p>
+        <form class="stack" onsubmit={submit}>
           <label
-            >Password<input
+            >Email<input
               required
-              type="password"
-              minlength={mode === "create" ? 8 : 1}
-              autocomplete={mode === "create"
-                ? "new-password"
-                : "current-password"}
-              placeholder={mode === "create"
-                ? "At least 8 characters"
-                : "Password"}
-              bind:value={password}
+              type="email"
+              autocomplete="email"
+              bind:value={email}
+              placeholder="you@example.com"
             /></label
           >
-        {/if}
-        <button class="primary" disabled={$cloud.busy}
-          >{$cloud.busy && !provider
-            ? "Connecting…"
-            : mode === "login"
-              ? "Sign in & sync"
-              : mode === "reset"
-                ? "Send reset link"
-                : "Create account & sync"}</button
-        >
-      </form>
-      {#if $cloud.message}<p role="status">{$cloud.message}</p>{/if}
-      <div class="row">
-        <button
-          class="link"
-          disabled={$cloud.busy}
-          onclick={() => {
-            mode = mode === "login" ? "create" : "login";
-            password = "";
-          }}>{mode === "login" ? "Create account" : "Back to sign in"}</button
-        >
-        {#if mode === "login"}<button
+          {#if mode !== "reset"}
+            <div class="password">
+              <label
+                >Password<input
+                  id="account-password"
+                  required
+                  type={reveal ? "text" : "password"}
+                  minlength={mode === "create" ? 8 : 1}
+                  autocomplete={mode === "create"
+                    ? "new-password"
+                    : "current-password"}
+                  placeholder={mode === "create"
+                    ? "At least 8 characters"
+                    : "Password"}
+                  bind:value={password}
+                /></label
+              >
+              <button
+                type="button"
+                class="icon"
+                aria-label={reveal ? "Hide password" : "Show password"}
+                onclick={() => (reveal = !reveal)}
+                >{#if reveal}<EyeOff />{:else}<Eye />{/if}</button
+              >
+            </div>{/if}
+          <button class="primary" disabled={$cloud.busy}
+            >{$cloud.busy && !provider
+              ? "Connecting…"
+              : mode === "login"
+                ? "Sign in & sync"
+                : mode === "reset"
+                  ? "Send reset link"
+                  : "Create account & sync"}</button
+          >
+        </form>
+        {#if $cloud.message}<p role="status">{$cloud.message}</p>{/if}
+        <div class="row">
+          <button
             class="link"
             disabled={$cloud.busy}
             onclick={() => {
-              mode = "reset";
+              changeMode(mode === "login" ? "create" : "login");
               password = "";
-            }}>Forgot password?</button
-          >{/if}
-      </div>
+            }}>{mode === "login" ? "Create account" : "Back to sign in"}</button
+          >
+          {#if mode === "login"}<button
+              class="link"
+              disabled={$cloud.busy}
+              onclick={() => {
+                changeMode("reset");
+                password = "";
+              }}>Forgot password?</button
+            >{/if}
+        </div>
+      {/if}
     {/if}
   </section>
 {:else}
@@ -218,16 +286,18 @@
   .welcome {
     overflow: auto;
     padding: calc(var(--top) + 24px) 22px calc(var(--bottom) + 24px);
-    margin-block: auto;
+    margin: auto;
+    width: 100%;
+    max-width: 460px;
+    text-align: center;
   }
   .welcome h1 {
     flex: none;
-    color: var(--accent);
-    font-size: 1.15rem;
+    font-size: 2.6rem;
     letter-spacing: -0.02em;
   }
   .welcome h2 {
-    font-size: 1.85rem;
+    font-size: 1.3rem;
   }
   .welcome > :global(*) {
     flex-shrink: 0;
@@ -255,7 +325,7 @@
   .providers button[aria-busy="true"] {
     opacity: 1;
   }
-  .providers :global(svg) {
+  .providers [aria-busy="true"] :global(svg) {
     animation: spin 0.8s linear infinite;
   }
   @keyframes spin {
@@ -263,17 +333,47 @@
       transform: rotate(1turn);
     }
   }
-  .divider {
-    display: flex;
-    align-items: center;
-    gap: 12px;
+  .providers .email {
+    background: var(--card);
+    color: var(--ink);
+    border-color: transparent;
   }
-  .divider::before,
-  .divider::after {
-    content: "";
-    height: 1px;
-    flex: 1;
-    background: var(--soft);
+  .providers button {
+    gap: 10px;
+  }
+  .welcome p {
+    color: var(--muted);
+    max-width: 34ch;
+    margin-inline: auto;
+  }
+  .welcome form {
+    text-align: left;
+  }
+  .welcome .primary {
+    border-radius: 99px;
+  }
+  .welcome .providers {
+    margin-top: 12px;
+  }
+  .privacy {
+    margin-top: 6px;
+    text-wrap: balance;
+  }
+  .password {
+    position: relative;
+  }
+  .password input {
+    padding-right: 52px;
+  }
+  .password input::-ms-reveal {
+    display: none;
+  }
+  .password button {
+    position: absolute;
+    bottom: 1px;
+    right: 4px;
+    background: none;
+    color: var(--muted);
   }
   .account {
     width: 100%;
