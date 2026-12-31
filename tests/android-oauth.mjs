@@ -7,7 +7,7 @@ const cert = readFileSync(process.argv[2], "utf8");
 const sha = cert.match(/certificate SHA-1 digest:\s*([a-f0-9:]+)/i)?.[1];
 if (!sha) throw Error("Missing APK SHA-1");
 const normalize = (s = "") => s.replaceAll(":", "").toLowerCase();
-const pkg = "app.attune.care.preview";
+const pkg = process.argv[3] ?? "app.attune.care.preview";
 const clients =
   config.client.find(
     (c) => c.client_info.android_client_info?.package_name === pkg,

@@ -4,11 +4,18 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: attune-android-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   android:
+    env:
+      VITE_OTA_URL: ${{ vars.VITE_OTA_URL }}
+      VITE_OTA_PUBLIC_KEY: ${{ vars.VITE_OTA_PUBLIC_KEY }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -56,6 +63,30 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - name: Build signed release
+        if: env.VITE_OTA_URL != ''
+        working-directory: android
+        run: bash gradlew --no-daemon assembleRelease
+      - name: Sign release APK
+        if: env.VITE_OTA_URL != ''
+        working-directory: android
+        env:
+          KEYSTORE: ${{ secrets.ATTUNE_RELEASE_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ATTUNE_RELEASE_PASSWORD }}
+        run: |
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          store="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$store"' EXIT
+          umask 077
+          printf '%s' "$KEYSTORE" | base64 --decode > "$store"
+          "$tools/zipalign" -f -P 16 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$store" --ks-key-alias attune --ks-pass env:PASSWORD --key-pass env:PASSWORD --out ../Attune-release.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify --print-certs ../Attune-release.apk > "$RUNNER_TEMP/release-cert.txt"
+          cat "$RUNNER_TEMP/release-cert.txt"
+          if [[ -f app/google-services.json ]]; then
+            cd ..
+            node tests/android-oauth.mjs "$RUNNER_TEMP/release-cert.txt" app.attune.care
+          fi
       - name: Build installable preview
         working-directory: android
         env:
@@ -83,6 +114,24 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: Attune-Android-${{ github.run_number }}
-          path: Attune-preview.apk
+          path: |
+            Attune-preview.apk
+            Attune-release.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Sign update
+        if: env.VITE_OTA_URL != '' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          OTA_PRIVATE_KEY: ${{ secrets.OTA_PRIVATE_KEY }}
+        run: bun scripts/ota.ts "$RUNNER_TEMP/ota"
+      - name: Publish update to Cloudflare Pages
+        if: env.VITE_OTA_URL != '' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+        working-directory: ${{ runner.temp }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT: ${{ vars.OTA_PAGES_PROJECT }}
+        run: |
+          test "$VITE_OTA_URL" = "https://$PROJECT.pages.dev"
+          bunx wrangler@4 pages deploy ota --project-name "$PROJECT" --branch main

@@ -96,3 +96,27 @@ Set the public HTTPS workers.dev URL from deploy as the GitHub Actions repositor
 2. On a second account, use I have an invite code during setup or My partner’s cycle in Settings. Both can edit cycle details, notes and check-ins in pairs/{id}. Each device computes the forecasts. Themes, Care lists and Guide credentials stay separate. Concurrent edits can require a choice in Account & sync.
 3. Each Android device can enable notifications and optionally morning forecasts. Open Care → For my partner → Send notification. Sent means Firebase accepted the request. Verify receipt on the other device. Android schedules seven local forecasts around 8 am, refreshing on app open and record changes. Open weekly to renew. Closed apps can show older estimates. Sparse histories trigger a check-in reminder. Messages and estimates can appear on lock screens.
 4. Either person can disconnect in Settings. This removes the shared document and returns its history to the cycle owner. The partner resumes their previous tracker. Disconnect before deleting a cloud account. Previously exported copies and offline devices cannot be remotely erased.
+
+## Enable Android updates without Google Play
+
+Until you configure OTA, GitHub Actions keeps building the preview APK. The release APK uses a separate Android package. Export a backup on each phone and keep the preview installed until you verify your records in the release.
+
+1. Run `node scripts/signing-keys.mjs` once with a JDK on your path. It creates `attune-signing` in your home directory and refuses to overwrite it. Back up the folder securely. Keep using the same Android key for future APKs.
+2. In Firebase, register `app.attune.care` with the printed SHA-1 and SHA-256 fingerprints. Keep `app.attune.care.preview` registered too. If you use Google services, refresh the GitHub secret `ATTUNE_GOOGLE_SERVICES_JSON` with a file containing both Android clients.
+3. Create a Cloudflare Pages Direct Upload project with production branch `main`. Use a dedicated project. Anyone with the URL can read the web bundle. Keep credentials and personal records out of the web build.
+4. In GitHub Settings → Secrets and variables → Actions, copy the contents of these files into **secrets** of the same name. Preserve PEM line breaks.
+   - `ATTUNE_RELEASE_KEYSTORE_BASE64`
+   - `ATTUNE_RELEASE_PASSWORD`
+   - `OTA_PRIVATE_KEY`
+5. Add `CLOUDFLARE_API_TOKEN` as a secret with Pages edit access for your account. Add these repository **variables** alongside the existing Firebase and partner variables.
+   - `CLOUDFLARE_ACCOUNT_ID` holds the Cloudflare account ID.
+   - `OTA_PAGES_PROJECT` holds the project name.
+   - `VITE_OTA_PUBLIC_KEY` holds the contents of the public key file.
+   - `VITE_OTA_URL` holds `https://PROJECT.pages.dev` with your project name and no trailing slash.
+6. Run Build APK manually on main. Download the Android artifact and install `Attune-release.apk` on both phones. Manual runs do not publish OTA updates. The first check can fail until the first main push publishes a bundle.
+
+Each successful main push publishes a signed manifest and ZIP. Attune checks on cold launch or through Settings → App updates. Fully close and reopen it to apply a download. If startup fails to report ready within 20 seconds, the plugin can restore the built-in app and block that bundle. To undo a faulty update, publish the corrected code in a new main push. Keep the workflow run number increasing.
+
+Increment `runtime` in `src/lib/release.ts` before shipping web code that needs new native plugins, permissions or incompatible Android changes. Install the new release APK on both phones. Changing the trusted signing key or update host also requires a new APK.
+
+To test on a phone, publish a small visible text change after installing the release. Check Settings, fully close Attune and reopen offline. Verify the change and your records, then reconnect and check again. The same build should report that it is up to date.

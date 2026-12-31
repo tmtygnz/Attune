@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { enabled, updates, checkUpdates } from "./lib/updates";
   import Together from "./Together.svelte";
   import { link } from "./lib/partners";
   import Roles from "./Roles.svelte";
@@ -210,6 +211,13 @@
       <button class="primary" disabled={!name.trim()}>Save changes</button>
       {#if profile && $data.saveStatus === "saved"}<small>{profile}</small>{/if}
     </form>
+    {#if enabled}
+      <section class="card">
+        <h3>App updates</h3>
+        <p role="status">{$updates}</p>
+        <button class="secondary" onclick={checkUpdates}>Check for updates</button>
+      </section>
+    {/if}
     <section class="card">
       <h3>Data on this device</h3>
       <p>Backups include private records. Store them somewhere safe.</p>

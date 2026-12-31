@@ -1,5 +1,6 @@
 <script lang="ts">
   import { link } from "./lib/partners";
+  import { startUpdates } from "./lib/updates";
   import Garden from "./Garden.svelte";
   import Account from "./Account.svelte";
   import { cloud, signedIn, checking, startSync } from "./lib/cloud";
@@ -72,7 +73,10 @@
     else if (Capacitor.isNativePlatform()) void NativeApp.minimizeApp();
   }
   onMount(() => {
-    void $data.hydrate().then(startSync);
+    void $data.hydrate().then(() => {
+      void startUpdates();
+      return startSync();
+    });
     if (Capacitor.getPlatform() === "android") {
       const handle = NativeApp.addListener("backButton", back);
       return () => {

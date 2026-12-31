@@ -1,5 +1,15 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 import { existsSync } from "node:fs";
+const publicKey = process.env.VITE_OTA_PUBLIC_KEY;
+const url = process.env.VITE_OTA_URL;
+if (url || publicKey) {
+  if (
+    !url ||
+    new URL(url).protocol !== "https:" ||
+    !publicKey?.startsWith("-----BEGIN PUBLIC KEY-----")
+  )
+    throw Error("OTA requires HTTPS and a PEM public key");
+}
 const config: CapacitorConfig = {
   appId: "app.attune.care",
   appName: "Attune",
@@ -13,12 +23,21 @@ const config: CapacitorConfig = {
       : [
           "@aparajita/capacitor-secure-storage",
           "@capacitor/app",
+          "@capawesome/capacitor-live-update",
           "@capacitor/haptics",
           "@capacitor/preferences",
           "@capacitor/local-notifications",
         ],
   },
   plugins: {
+    LiveUpdate: publicKey
+      ? {
+          publicKey,
+          readyTimeout: 20000,
+          autoBlockRolledBackBundles: true,
+          autoDeleteBundles: true,
+        }
+      : {},
     PushNotifications: { presentationOptions: ["alert", "sound"] },
   },
 };
