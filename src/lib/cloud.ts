@@ -71,6 +71,13 @@ function schedule() {
 }
 function fail(e: unknown, google = false) {
   const code = (e as { code?: string })?.code;
+  if (/database (default) does not exist/i.test(String(e))) {
+    patch({
+      busy: false,
+      error: "Signed in. Sync needs a (default) Firestore database. Create it in Firebase, then tap Sync now.",
+    });
+    return;
+  }
   const messages: Record<string, string> = {
     "auth/popup-blocked": "Allow pop-ups for Attune, then try again.",
     "auth/unauthorized-domain": "This site isn’t authorized for sign-in.",
