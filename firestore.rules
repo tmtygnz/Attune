@@ -1,15 +1,25 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{uid} {
-      function owner() {
-        return request.auth != null && request.auth.uid == uid;
-      }
-      allow get, delete: if owner();
-      allow create, update: if owner()
-        && request.resource.data.keys().hasOnly(['records'])
-        && request.resource.data.records is string
+    function valid() {
+      return request.resource.data.records is string
         && request.resource.data.records.size() < 1000000;
+    }
+    match /users/{uid} {
+      function owner() { return request.auth != null && request.auth.uid == uid; }
+      allow get: if owner();
+      allow create: if owner() && valid() && request.resource.data.keys().hasOnly(['records']);
+      allow update: if owner() && valid() && !('link' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['records']);
+      allow delete: if owner() && !('link' in resource.data);
+    }
+    match /pairs/{id} {
+      function member() {
+        return request.auth != null && request.auth.uid in [resource.data.owner, resource.data.partner];
+      }
+      allow get: if member();
+      allow update: if member() && valid()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['records']);
     }
   }
 }

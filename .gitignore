@@ -9,3 +9,4 @@ dist/
 *.apk
 *.aab
 local.properties
+functions/index.js
