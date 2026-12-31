@@ -29,13 +29,18 @@ let raw = "";
 try {
   const fixture = await mockCloud(page);
   async function login() {
-    await click("Continue with email");
     await label("Email").fill(fixture.email);
     await label("Password").fill("sample-password");
     await click("Sign in & sync");
   }
   await page.goto("http://localhost/");
-  await login();
+  await click("Create account");
+  await label("Your name").fill("Alex");
+  await label("Email").fill(fixture.email);
+  await label("Password").fill("sample-password");
+  const profileUpdate = page.waitForRequest(req => req.url().endsWith(":update") || req.url().includes(":update?"));
+  await click("Create account & sync");
+  assert.equal((await profileUpdate).postDataJSON().displayName, "Alex");
   await shot("roles");
   await click("My cycle");
   await label("Your name or nickname").waitFor();

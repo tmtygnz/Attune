@@ -79,7 +79,7 @@
     >
       {#if step === 0}
         <h1 tabindex="-1">
-          {$personal ? "What should we call you?" : "Who’s this for?"}
+          {$personal ? "What should we call you?" : "What’s your partner’s name?"}
         </h1>
         <p>
           {$personal

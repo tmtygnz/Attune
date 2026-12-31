@@ -20,10 +20,6 @@ const config: CapacitorConfig = {
   },
   plugins: {
     PushNotifications: { presentationOptions: ["alert", "sound"] },
-    FirebaseAuthentication: {
-      skipNativeAuth: true,
-      providers: ["google.com", "apple.com"],
-    },
   },
 };
 export default config;

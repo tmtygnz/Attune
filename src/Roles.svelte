@@ -11,14 +11,14 @@
   }: { compact?: boolean; restore?: () => void } = $props();
   const views = [
     {
+      role: "partner",
+      title: "My partner’s cycle",
+      detail: "See how she’s feeling and learn what helps, with her permission.",
+    },
+    {
       role: "self",
       title: "My cycle",
       detail: "Log how I feel, see my forecast and ask for support.",
-    },
-    {
-      role: "partner",
-      title: "My partner’s cycle",
-      detail: "Track together with permission and plan thoughtful care.",
     },
   ] as const;
 </script>

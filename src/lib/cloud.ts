@@ -90,7 +90,7 @@ function schedule() {
   clearTimeout(timer);
   timer = setTimeout(() => void sync(), 700);
 }
-function fail(e: unknown, google = false) {
+function fail(e: unknown) {
   const code = (e as { code?: string })?.code;
   if (/database (default) does not exist/i.test(String(e))) {
     patch({
@@ -107,9 +107,7 @@ function fail(e: unknown, google = false) {
     "auth/account-exists-with-different-credential":
       "Use your original sign-in method for this email.",
     "auth/missing-token": "Sign-in didn’t finish. Please try again.",
-    "auth/invalid-credential": google
-      ? "Google credential rejected. Check the Firebase project and OAuth client."
-      : "Check your email and password.",
+    "auth/invalid-credential": "Check your email and password.",
     "auth/email-already-in-use": "This email has an account. Try signing in.",
     "auth/weak-password": "Choose a stronger password.",
     "auth/too-many-requests": "Too many attempts. Please try later.",
@@ -120,31 +118,14 @@ function fail(e: unknown, google = false) {
     busy: false,
     error:
       messages[code ?? ""] ??
-      (google ? googleError(e) : undefined) ??
       "Couldn’t connect. Your local records are safe. Check your connection and try again.",
   });
-}
-function googleError(e: unknown) {
-  const detail = String((e as Error)?.message ?? e);
-  if (/timed out/i.test(detail))
-    return "Google didn’t return a result. Try the alternate picker.";
-  if (
-    /developer_error|28444|\b10:|not configured|configuration error/i.test(
-      detail,
-    )
-  )
-    return "Google setup mismatch. Check this APK’s package and signing SHA-1 in Firebase.";
-  if (/no credential|no account/i.test(detail))
-    return "No Google account available. Check Google Play services and your device accounts.";
-  if (/network/i.test(detail))
-    return "Google couldn’t connect. Check your connection.";
-  return "Google sign-in failed. Check the APK signing SHA-1 and Google provider settings.";
 }
 export async function login(
   email: string,
   password: string,
-  mode: "create" | "login" | "reset" | "google" | "apple",
-  alternate = false,
+  mode: "create" | "login" | "reset",
+  name = "",
 ) {
   if (!configured || get(cloud).busy || active) return;
   const id = generation;
@@ -152,7 +133,7 @@ export async function login(
   try {
     const {
       auth,
-      social,
+      updateProfile,
       sendPasswordResetEmail,
       createUserWithEmailAndPassword,
       signInWithEmailAndPassword,
@@ -163,32 +144,19 @@ export async function login(
       patch({ busy: false, message: "Check your inbox for a reset link." });
       return;
     }
-    const { user } =
-      mode === "google" || mode === "apple"
-        ? await social(auth, mode, alternate)
-        : await (
-            mode === "create"
-              ? createUserWithEmailAndPassword
-              : signInWithEmailAndPassword
-          )(auth, email, password);
+    const { user } = await (
+      mode === "create"
+        ? createUserWithEmailAndPassword
+        : signInWithEmailAndPassword
+    )(auth, email, password);
     if (id !== generation) {
       await auth.signOut();
       return;
     }
+    if (mode === "create") await updateProfile(user, { displayName: name });
     await enter(user);
   } catch (e) {
-    if (
-      /cancel|popup-closed/i.test(
-        String((e as { code?: string }).code) + String(e),
-      )
-    ) {
-      cloud.set({
-        ...status,
-        error: "Sign-in didn’t finish. Try again or use email.",
-      });
-      return;
-    }
-    fail(e, mode === "google");
+    fail(e);
   }
 }
 async function enter(user: {

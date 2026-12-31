@@ -73,15 +73,7 @@ Live listeners refresh the active profile and linked cycle. Sync also runs after
 
 Run `bun run test:mobile` to check the sign-in gate, simulated Android picker recovery, sync, and tracker flows. Verify deployed rules and real provider credentials separately.
 
-### Google and Apple sign-in
-
-Use the same Firebase project as email sign-in. Enable Google and Apple under Authentication → Sign-in method. Add your website hostname under Authentication → Settings → Authorized domains, including localhost for development. The browser uses Firebase popups.
-
-For Apple, configure Sign in with Apple in an Apple Developer account. Associate a Services ID with a primary App ID, register the domain PROJECT_ID.firebaseapp.com and the return URL https://PROJECT_ID.firebaseapp.com/__/auth/handler (replace PROJECT_ID). Enter the Services ID, Team ID, Key ID and private key in Firebase's Apple provider settings. Never put the Apple private key in the app or repository. See [Apple provider setup](https://firebase.google.com/docs/auth/web/apple).
-
-For Android, first configure the stable preview keystore described above. The APK verification step prints certificate fingerprints. Register an Android app named app.attune.care.preview in Firebase and add its SHA-1 and SHA-256 fingerprints. Download a fresh google-services.json after enabling Google. Check that it includes a web OAuth client (client_type 3).
-
-Paste the full JSON into the GitHub Actions repository secret ATTUNE_GOOGLE_SERVICES_JSON and rebuild. Keep the three web variables above. For local Android builds place the file at android/app/google-services.json before running bun run sync. Without this file Android omits the native sign-in plugin and provider buttons. The web app needs no Android file. For release builds register app.attune.care and the release certificate separately.
+Signup saves your name in your Firebase profile. Your partner’s name is entered separately during setup.
 
 ## Partner linking and Android notifications
 

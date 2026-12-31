@@ -23,11 +23,11 @@ async function signIn() {
   for (const provider of ["Google", "Apple"]) {
     await page
       .getByRole("button", { name: "Continue with " + provider })
-      .waitFor();
+      .waitFor({ state: "detached" });
   }
   await page.waitForTimeout(700);
   await page.screenshot({ path: ".preview/welcome.png" });
-  await click("Continue with email");
+
   await field("Email", email);
   await field("Password", "test-password");
   await page.waitForTimeout(300);
@@ -100,25 +100,7 @@ try {
   await click("Account & sync " + email);
   await click("Sign out");
   await page.getByText("Sign in to continue").waitFor();
-  await page.addInitScript(() => {
-    window.CapacitorCustomPlatform = { name: "android" };
-    window.Capacitor = {
-      PluginHeaders: [
-        {
-          name: "FirebaseAuthentication",
-          methods: [{ name: "signInWithGoogle", rtype: "promise" }],
-        },
-      ],
-      nativePromise: async (plugin, method, options) => {
-        if (method !== "signInWithGoogle") throw Error(method);
-        if (options.useCredentialManager) throw Error("Cancelled");
-        return { credential: { idToken: "mock-google-id-token" } };
-      },
-    };
-  });
-  await page.reload();
-  await click("Continue with Google");
-  await click("Try alternate Google picker");
+  await signIn();
   await page.getByText("Edit daily check-in", { exact: true }).waitFor();
   assert.deepEqual(errors, []);
   console.log(
