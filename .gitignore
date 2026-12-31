@@ -9,4 +9,8 @@ dist/
 *.apk
 *.aab
 local.properties
+.wrangler/
+.dev.vars*
+*service-account*.json
+*firebase-adminsdk*.json
 functions/index.js

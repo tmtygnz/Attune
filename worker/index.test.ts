@@ -1,0 +1,99 @@
+import { test, expect } from "bun:test";
+import worker, { handle } from "./index";
+test("missing credentials never reach Firestore", async () => {
+  const res = await worker.fetch(
+    new Request("https://worker.test", { method: "POST" }),
+    { FIREBASE_SERVICE_ACCOUNT: "{}" },
+  );
+  expect(res.status).toBe(401);
+});
+test("single-use invite, mutual link, member notification and unlink", async () => {
+  const root = "projects/demo/databases/(default)/documents/";
+  const owner = root + "users/a",
+    partner = root + "users/b";
+  const raw = JSON.stringify({
+    version: 1,
+    payload: {
+      settings: {
+        name: "A",
+        role: "self",
+        onboarded: true,
+        irregularMarked: false,
+        defaultCycleLength: 28,
+        defaultPeriodLength: 5,
+      },
+      theme: "dark",
+      logs: [],
+      checkIns: {},
+      care: { custom: ["private"], done: [], day: "" },
+    },
+  });
+  const docs = new Map<string, any>([
+    [
+      owner,
+      {
+        name: owner,
+        fields: { records: { stringValue: raw } },
+        updateTime: "0",
+      },
+    ],
+  ]);
+  const original = globalThis.fetch;
+  let version = 0,
+    sent = "";
+  globalThis.fetch = (async (url: string, opts: RequestInit) => {
+    if (!opts.body) {
+      const doc = docs.get(url.split("/v1/")[1]);
+      return doc ? Response.json(doc) : new Response(null, { status: 404 });
+    }
+    const data = JSON.parse(String(opts.body));
+    if (url.endsWith(":runQuery"))
+      return Response.json(
+        [...docs.values()]
+          .filter(
+            (d) =>
+              d.fields.uid?.stringValue ===
+              data.structuredQuery.where.fieldFilter.value.stringValue,
+          )
+          .map((document) => ({ document })),
+      );
+    if (url.endsWith(":send")) {
+      sent = data.message.token;
+      return Response.json({});
+    }
+    for (const w of data.writes) {
+      const key = w.delete || w.update.name;
+      expect(w.currentDocument).toEqual(
+        docs.has(key)
+          ? { updateTime: docs.get(key).updateTime }
+          : { exists: false },
+      );
+      if (w.delete) docs.delete(key);
+      else docs.set(key, { ...w.update, updateTime: String(++version) });
+    }
+    return Response.json({});
+  }) as unknown as typeof fetch;
+  const run = (id: string, action: string, params = {}) =>
+    handle(id, { action, ...params }, "demo", "test");
+  try {
+    const { code } = (await run("a", "invite")) as { code: string };
+    await expect(run("a", "join", { code })).rejects.toThrow();
+    await run("b", "join", { code });
+    const link = docs.get(owner).fields.link.stringValue;
+    expect(docs.get(partner).fields.link.stringValue).toBe(link);
+    expect(
+      docs.get(root + "pairs/" + link).fields.records.stringValue,
+    ).not.toContain("private");
+    await expect(run("c", "join", { code })).rejects.toThrow();
+    await expect(run("c", "notify", { link, text: "hello" })).rejects.toThrow();
+    await run("b", "device", { enabled: true, token: "phone" });
+    await run("a", "notify", { link, text: "hello" });
+    expect(sent).toBe("phone");
+    await run("b", "unlink", { link });
+    expect(docs.get(owner).fields.link).toBeUndefined();
+    expect(docs.get(owner).fields.records.stringValue).toContain("private");
+    expect(docs.has(root + "pairs/" + link)).toBe(false);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

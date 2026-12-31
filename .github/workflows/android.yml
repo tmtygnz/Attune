@@ -39,6 +39,7 @@ jobs:
           fi
       - name: Bundle web app and sync Capacitor
         env:
+          VITE_PARTNER_WORKER_URL: ${{ vars.VITE_PARTNER_WORKER_URL }}
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}

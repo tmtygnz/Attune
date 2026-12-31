@@ -1,3 +1,4 @@
+import { updateMornings } from "./partners";
 import { link, startLive, stopLive, notifications, push } from "./partners";
 import { sharedRecord, overlay } from "./shared";
 import { parseData, snapshot } from "./backup";
@@ -225,6 +226,7 @@ async function enter(user: {
   signedIn.set(true);
   try {
     await sync();
+    updateMornings();
   } finally {
     checking.set(false);
   }
@@ -355,20 +357,18 @@ export async function sync(choice?: "push" | "pull") {
         schedule();
         return;
       }
-      cycleStore
-        .getState()
-        .restore(
-          scope
-            ? JSON.stringify({
-                version: 1,
-                payload: overlay(
-                  result.other,
-                  result.role,
-                  cycleStore.getState(),
-                ),
-              })
-            : result.other,
-        );
+      cycleStore.getState().restore(
+        scope
+          ? JSON.stringify({
+              version: 1,
+              payload: overlay(
+                result.other,
+                result.role,
+                cycleStore.getState(),
+              ),
+            })
+          : result.other,
+      );
       imports.update((n) => n + 1);
       await waitForSave();
       if (!current()) return;
@@ -407,7 +407,10 @@ async function resume() {
   });
   window.addEventListener("online", () => void sync());
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) void sync();
+    if (!document.hidden) {
+      void sync();
+      updateMornings();
+    }
   });
   setInterval(() => {
     if (!document.hidden && navigator.onLine) void sync();

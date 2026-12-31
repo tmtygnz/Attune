@@ -49,8 +49,8 @@ export async function mockCloud(page) {
         expiresIn: "3600",
       });
     }
-    if (url.hostname.endsWith(".cloudfunctions.net")) {
-      const input = req.postDataJSON().data;
+    if (url.hostname.endsWith(".workers.dev")) {
+      const input = req.postDataJSON();
       if (input.action === "join" && input.code === "1234567890ABCDEF") {
         const copy = JSON.parse(raw);
         copy.payload.settings.name = "Linked";
@@ -58,7 +58,8 @@ export async function mockCloud(page) {
       } else if (input.action === "unlink" && input.link === "example") {
         paired = "";
       } else errors.push("unexpected callable");
-      return reply({ result: {} });
+      assert.match(req.headers().authorization, /^Bearer /);
+      return reply({});
     }
     if (url.hostname === "firestore.googleapis.com") {
       const body = req.postDataJSON(),

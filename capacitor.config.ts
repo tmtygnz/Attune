@@ -15,6 +15,7 @@ const config: CapacitorConfig = {
           "@capacitor/app",
           "@capacitor/haptics",
           "@capacitor/preferences",
+          "@capacitor/local-notifications",
         ],
   },
   plugins: {

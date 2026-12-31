@@ -2,7 +2,15 @@
   import { Link2, Bell, Check } from "@lucide/svelte";
   import { personal } from "./lib/state";
   import { sync, cloud } from "./lib/cloud";
-  import { call, link, push, notifications, androidPush } from "./lib/partners";
+  import {
+    localAlerts,
+    toggleDaily,
+    call,
+    link,
+    push,
+    notifications,
+    androidPush,
+  } from "./lib/partners";
   import { onDestroy } from "svelte";
   let { setup = false } = $props();
   let open = $state(false),
@@ -27,10 +35,8 @@
     status = "";
     try {
       if (action === "enable" || action === "daily") {
-        await notifications(
-          action === "daily" || !$push.enabled,
-          action === "daily" && !$push.daily,
-        );
+        if (action === "daily") await toggleDaily();
+        else await notifications(!$push.enabled);
         return;
       }
       if (action === "invite" || action === "join") {
@@ -144,7 +150,7 @@
         >Partner messages and optional forecasts may appear on your lock screen.</small
       >
       <label class="switch-row"
-        >Allow notifications<input
+        >Partner messages<input
           role="switch"
           type="checkbox"
           disabled={busy}
@@ -155,21 +161,22 @@
           }}
         /></label
       >
-      {#if $push.enabled}<label class="switch-row"
-          >Morning mood forecast<input
-            role="switch"
-            type="checkbox"
-            disabled={busy}
-            checked={$push.daily}
-            onchange={(e) => {
-              e.currentTarget.checked = $push.daily;
-              void run("daily");
-            }}
-          /></label
-        >
-        <small
-          >Around 8 am local time, look ahead to today and the next two days.</small
-        >{/if}
+    {/if}{#if localAlerts}<label class="switch-row"
+        >Morning mood forecast<input
+          role="switch"
+          type="checkbox"
+          disabled={busy}
+          checked={$push.daily}
+          onchange={(e) => {
+            e.currentTarget.checked = $push.daily;
+            void run("daily");
+          }}
+        /></label
+      >
+      <small
+        >Around 8 am local time, look ahead to today and the next two days. Open
+        Attune weekly to renew alerts.</small
+      >{/if}{#if localAlerts || androidPush}
       <small role="status">{$push.message}</small>
     {:else}<small
         >Enable partner messages and morning forecasts in Settings on your

@@ -85,18 +85,22 @@ Paste the full JSON into the GitHub Actions repository secret ATTUNE_GOOGLE_SERV
 
 ## Partner linking and Android notifications
 
-Use the same Firebase project for web, Android and Functions. Enable billing (Blaze), Firestore, Authentication and the Firebase Cloud Messaging API. The hourly scheduled function uses Cloud Scheduler. Review existing rules before deploying. From the repository root with Node 22, Bun and Firebase CLI access, run
+Keep Firebase on Spark. Enable the Firebase Cloud Messaging API and Firestore in the project used by the app. Use a free Cloudflare Workers account. From the repository root run
 
 ```sh
 bun install --frozen-lockfile
-npm ci --prefix functions
 npx firebase-tools login
-npx firebase-tools deploy --only "firestore:rules,functions" --project YOUR_PROJECT_ID
+npx firebase-tools deploy --only firestore:rules --project YOUR_PROJECT_ID
+npx wrangler login
+npx wrangler deploy
+npx wrangler secret put FIREBASE_SERVICE_ACCOUNT
 ```
 
-The predeploy build bundles the app’s prediction code into the Functions package. Redeploy after changes to the algorithm. GitHub Actions builds the APK separately. Set ATTUNE_GOOGLE_SERVICES_JSON for the Android package before rebuilding. Without that file, native push is excluded.
+Review existing Firestore rules first. For the last command, create a dedicated Google Cloud service account with Cloud Datastore User and Firebase Cloud Messaging API Admin roles. Supply the complete JSON key through the hidden Worker secret prompt, in one line. Keep it outside the repository, app and VITE variables. This credential can access the database. The Android google-services.json is a separate file.
+
+Set the public HTTPS workers.dev URL from deploy as the GitHub Actions repository variable VITE_PARTNER_WORKER_URL and in .env.development.local for the web dev server. Keep ATTUNE_GOOGLE_SERVICES_JSON as the Android build secret. Rebuild the APK. Redeploy the Worker after backend changes. No Cloud Functions, billing upgrade or scheduled cloud jobs are needed. Free tiers have request and CPU limits.
 
 1. In My cycle, finish setup and choose Settings → Create invite code. Send the code privately. It grants access to the first other signed-in account that redeems it within ten minutes. Cancel it or create another to invalidate it.
 2. On a second account, use I have an invite code during setup or My partner’s cycle in Settings. Both can edit cycle details, notes and check-ins in pairs/{id}. Each device computes the forecasts. Themes, Care lists and Guide credentials stay separate. Concurrent edits can require a choice in Account & sync.
-3. Each Android device can enable notifications and optionally morning forecasts. Open Care → For my partner → Send notification. Sent means Firebase accepted the request. Verify receipt on the other device. The forecast runs during the 8 am hour in the device time zone last registered, with a check-in reminder when history is insufficient. Messages and estimates can appear on lock screens.
+3. Each Android device can enable notifications and optionally morning forecasts. Open Care → For my partner → Send notification. Sent means Firebase accepted the request. Verify receipt on the other device. Android schedules seven local forecasts around 8 am, refreshing on app open and record changes. Open weekly to renew. Closed apps can show older estimates. Sparse histories trigger a check-in reminder. Messages and estimates can appear on lock screens.
 4. Either person can disconnect in Settings. This removes the shared document and returns its history to the cycle owner. The partner resumes their previous tracker. Disconnect before deleting a cloud account. Previously exported copies and offline devices cannot be remotely erased.

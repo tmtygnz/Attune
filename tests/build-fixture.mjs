@@ -1,3 +1,4 @@
+process.env.VITE_PARTNER_WORKER_URL = "https://mock.workers.dev";
 import { build } from "vite";
 
 // Use a separate bundle so mobile tests never use a real Firebase project.
