@@ -1,13 +1,22 @@
 <script lang="ts">
-  import { Cloud, CloudCheck, ChevronRight, CloudOff } from "@lucide/svelte";
+  import {
+    CircleAlert,
+    Cloud,
+    CloudCheck,
+    ChevronRight,
+    CloudOff,
+    Eye,
+    EyeOff,
+  } from "@lucide/svelte";
   import Sheet from "./Sheet.svelte";
-  import { Eye, EyeOff } from "@lucide/svelte";
   let name = $state(""),
-    reveal = $state(false);
+    reveal = $state(false),
+    attempts = $state(0);
   function changeMode(next: "login" | "create" | "reset") {
     mode = next;
     password = "";
     reveal = false;
+    attempts = 0;
     cloud.update((s) => ({ ...s, error: "", message: "" }));
   }
   import { cloud, configured, login, sync, disconnect } from "./lib/cloud";
@@ -17,19 +26,45 @@
     password = $state(""),
     mode = $state<"login" | "create" | "reset">("login");
   let issue = $state("");
+  const errorTitle = $derived(
+    mode === "create"
+      ? "Couldn’t create your account"
+      : mode === "reset"
+        ? "Couldn’t send the reset link"
+        : "Couldn’t sign in",
+  );
   function close() {
     open = false;
     password = "";
     issue = "";
+    attempts = 0;
   }
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     issue = "";
     await login(email.trim(), password, mode, name.trim());
     password = "";
+    if ($cloud.error) {
+      reveal = false;
+      attempts++;
+    }
     if ($cloud.email && !$cloud.error && !$cloud.conflict) close();
   }
 </script>
+
+{#snippet alert(title: string, message: string, repeat = false)}
+  <div
+    class={{ alert: true, repeat }}
+    role="alert"
+    aria-atomic="true"
+  >
+    <CircleAlert size={20} strokeWidth={2.2} aria-hidden="true" />
+    <span class="alert-copy">
+      <strong>{title}</strong>
+      <span>{message}</span>
+    </span>
+  </div>
+{/snippet}
 
 {#if setup}
   <section class="welcome stack">
@@ -43,12 +78,11 @@
     </h2>
 
     {#if !configured}
-      <p role="alert">
-        Firebase is missing from this build. Configure the three Firebase web
-        variables and rebuild to sign in.
-      </p>
+      {@render alert(
+        "Sign-in isn’t configured",
+        "Firebase is missing from this build. Add the three Firebase web variables and rebuild to sign in.",
+      )}
     {:else}
-      {#if $cloud.error}<p role="alert">{$cloud.error}</p>{/if}
       <p>
         {mode === "reset"
           ? "Enter your email to get a reset link."
@@ -98,6 +132,11 @@
               >{#if reveal}<EyeOff />{:else}<Eye />{/if}</button
             >
           </div>{/if}
+        {#if $cloud.error}
+          {#key `${attempts}:${$cloud.error}`}
+            {@render alert(errorTitle, $cloud.error, attempts > 1)}
+          {/key}
+        {/if}
         <button
           class="primary"
           disabled={$cloud.busy || (mode === "create" && !name.trim())}
@@ -198,9 +237,11 @@
         }}>Sign out</button
       >
 
-      {#if issue || $cloud.error}<p role="alert">
-          {issue || $cloud.error}
-        </p>{/if}
+      {#if issue || $cloud.error}
+        {#key `${attempts}:${issue}:${$cloud.error}`}
+          {@render alert("Something went wrong", issue || $cloud.error || "")}
+        {/key}
+      {/if}
     </Sheet>
   {/if}
 {/if}
@@ -230,6 +271,86 @@
     color: var(--muted);
     max-width: 34ch;
     margin-inline: auto;
+  }
+  .alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid color-mix(in srgb, var(--danger) 34%, transparent);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--danger) 10%, var(--card));
+    color: var(--danger);
+    text-align: left;
+    animation: alert-enter 0.32s cubic-bezier(0.22, 0.8, 0.25, 1);
+  }
+  .alert.repeat {
+    animation: alert-reject 0.46s cubic-bezier(0.22, 0.8, 0.25, 1);
+  }
+  .alert :global(svg) {
+    flex: none;
+    margin-top: 1px;
+  }
+  .alert-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .alert-copy strong {
+    font-size: 0.9375rem;
+    font-weight: 750;
+    line-height: 1.3;
+  }
+  .alert-copy > span {
+    color: var(--ink);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.4;
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
+  }
+  @keyframes alert-enter {
+    from {
+      opacity: 0;
+      transform: translateY(-10px) scale(0.96);
+    }
+    60% {
+      opacity: 1;
+      transform: translateY(1px) scale(1.01);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes alert-reject {
+    0% {
+      opacity: 0;
+      transform: translateY(-10px) scale(0.96);
+    }
+    28% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    40% {
+      transform: translateX(-5px);
+    }
+    53% {
+      transform: translateX(4px);
+    }
+    66% {
+      transform: translateX(-3px);
+    }
+    79% {
+      transform: translateX(2px);
+    }
+    90% {
+      transform: translateX(-1px);
+    }
+    100% {
+      transform: translateX(0);
+    }
   }
   .welcome form {
     text-align: left;

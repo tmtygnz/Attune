@@ -107,7 +107,9 @@ function fail(e: unknown) {
     "auth/account-exists-with-different-credential":
       "Use your original sign-in method for this email.",
     "auth/missing-token": "Sign-in didn’t finish. Please try again.",
-    "auth/invalid-credential": "Check your email and password.",
+    "auth/invalid-credential": "Check your email and try your password again.",
+    "auth/wrong-password": "Check your email and try your password again.",
+    "auth/user-not-found": "Check your email and try your password again.",
     "auth/email-already-in-use": "This email has an account. Try signing in.",
     "auth/weak-password": "Choose a stronger password.",
     "auth/too-many-requests": "Too many attempts. Please try later.",
