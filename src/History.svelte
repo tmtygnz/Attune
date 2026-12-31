@@ -1,14 +1,19 @@
 <script lang="ts">
-  import DateField from "./DateField.svelte";
+  import RangeCalendar from "./RangeCalendar.svelte";
   import { onMount } from "svelte";
-  import { data, today } from "./lib/state";
+  import { data, today, touch } from "./lib/state";
   import type { PeriodLog } from "./lib/cycleEngine";
   import Sheet from "./Sheet.svelte";
   const dates = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
   function periodLabel(log: PeriodLog) {
     const first = new Date(log.startDate + "T12:00:00");
-    if (log.endDate) return dates.formatRange(first, new Date(log.endDate + "T12:00:00"));
-    return dates.format(first) + " · " + (log.note === "end unknown" ? "Unknown end" : "Ongoing");
+    if (log.endDate)
+      return dates.formatRange(first, new Date(log.endDate + "T12:00:00"));
+    return (
+      dates.format(first) +
+      " · " +
+      (log.note === "end unknown" ? "Unknown end" : "Ongoing")
+    );
   }
   let { initial }: { initial: string } = $props();
   let show = $state(false),
@@ -39,11 +44,20 @@
       );
   });
   function save() {
+    if (!start) {
+      error = "Choose a start date.";
+      return;
+    }
+    const rangeEnd = !unknown && end ? end : "";
+    if (rangeEnd && rangeEnd < start) {
+      error = "End date can’t be before the start date.";
+      return;
+    }
     if (
       $data.logs.some(
         (l) =>
           l.id !== id &&
-          l.startDate <= (end || start) &&
+          l.startDate <= (rangeEnd || start) &&
           (l.endDate || l.startDate) >= start,
       )
     ) {
@@ -52,11 +66,12 @@
     }
     const values = {
       startDate: start,
-      endDate: end || undefined,
-      note: !end && unknown ? "end unknown" : note.trim() || undefined,
+      endDate: rangeEnd || undefined,
+      note: !rangeEnd && unknown ? "end unknown" : note.trim() || undefined,
     };
     if (id) $data.updateLog(id, values);
     else $data.restoreLog({ ...values, id: crypto.randomUUID() });
+    touch();
     show = false;
     removed = undefined;
   }
@@ -72,9 +87,8 @@
       }}>Undo deletion</button
     >{/if}
   {#each $data.logs as l}<button class="card entry" onclick={() => edit(l)}
-      ><b
-        >{periodLabel(l)}</b
-      >{#if l.note && l.note !== "end unknown"}<small>{l.note}</small
+      ><b>{periodLabel(l)}</b>{#if l.note && l.note !== "end unknown"}<small
+          >{l.note}</small
         >{/if}</button
     >{:else}<p>No periods logged yet.</p>{/each}
 </div>
@@ -89,22 +103,31 @@
         save();
       }}
     >
-      <DateField label="Start date" max={$today} required bind:value={start} />
-      <DateField
-        label="End date (optional)"
-        min={start}
-        max={$today}
-        bind:value={end}
+      <RangeCalendar
+        bind:start
+        bind:end
+        bind:unknown
+        onselect={() => (error = "")}
       />
-      {#if !end}<label class="switch-row"
-          >End date unknown<input
-            type="checkbox"
-            role="switch"
-            bind:checked={unknown}
+      <label class="switch-row"
+        >End date unknown<input
+          type="checkbox"
+          role="switch"
+          checked={unknown}
+          onchange={(e) => {
+            unknown = e.currentTarget.checked;
+            if (unknown) end = "";
+            error = "";
+            touch();
+          }}
+        /></label
+      >
+      {#if !unknown}<label
+          >Note<input
+            maxlength="200"
+            bind:value={note}
+            oninput={() => (error = "")}
           /></label
-        >{/if}
-      {#if end || !unknown}<label
-          >Note<input maxlength="200" bind:value={note} /></label
         >{/if}
       {#if error}<p role="alert">{error}</p>{/if}
       <button class="primary">Save period</button>

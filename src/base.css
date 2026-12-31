@@ -307,6 +307,7 @@ dialog {
   color: inherit;
   margin: auto auto 0;
   overscroll-behavior: contain;
+  overflow-y: auto;
   animation: rise 0.2s ease-out;
 }
 dialog section {
