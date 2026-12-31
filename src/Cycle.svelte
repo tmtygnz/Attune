@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DailyCheckIn from "./DailyCheckIn.svelte";
   import {
     addMonths,
     format,
@@ -197,6 +198,7 @@
       >Coral marks logged bleeding. Dots show estimates. Never use these dates
       for contraception.</small
     >
+    <DailyCheckIn {date} />
     {#if date <= $today}<button class="primary" onclick={() => history(date)}
         >Log or edit {formatShort(date)}</button
       >{/if}

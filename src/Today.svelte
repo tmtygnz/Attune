@@ -1,10 +1,11 @@
 <script lang="ts">
+  import DailyCheckIn from "./DailyCheckIn.svelte";
   import DateField from "./DateField.svelte";
-  import { CalendarDays, Plus, Droplet, Undo2 } from "@lucide/svelte";
+  import { CalendarDays, Droplet, Undo2 } from "@lucide/svelte";
   import { format, parseISO } from "date-fns";
   import { today, timeline, stats, data } from "./lib/state";
   import { formatShort, shiftIso, diffDays } from "./lib/cycleEngine";
-  import { moodTag, moods, symptoms, minimumRatings } from "./lib/timeline";
+  import { moods, minimumRatings } from "./lib/timeline";
   import { PHASE_META } from "./constants/theme";
   import { PHASE_KEY } from "./constants/palette";
   import { personal } from "./lib/state";
@@ -17,8 +18,6 @@
     date = $derived(focus || $today),
     modal = $state(""),
     pick = $state(""),
-    more = $state(false),
-    tag = $state(""),
     logDate = $state(""),
     notice = $state("");
   export function viewTitle() {
@@ -26,7 +25,7 @@
   }
   const d = $derived($timeline(date)),
     phase = $derived(d.phase),
-    tags = $derived($data.checkIns[$today] ?? []),
+    tags = $derived($data.checkIns[date] ?? []),
     win = $derived($stats.nextPeriodWindow);
   const last = $derived($data.logs[0]),
     open = $derived(last && !last.endDate && last.note !== "end unknown");
@@ -91,9 +90,7 @@
     {#if late}<small
         >Past the expected start. Phase assumes a new cycle began on schedule.</small
       >{/if}
-    <button onclick={() => (modal = "Daily check-in")}
-      ><Plus />{tags.length ? "Edit daily check-in" : "Daily check-in"}</button
-    >
+    <DailyCheckIn {date} />
     {#if tags.length}<strong>{tags.join(" · ")}</strong>{/if}
     {#if d.ratings < minimumRatings}<small
         >Mood forecast · {d.ratings} of {minimumRatings} ratings</small
@@ -143,7 +140,10 @@
             : "Phase timing is approximate."}</small
         >
       </section>
-    {:else if d.tags.length}<p>{d.tags.join(" · ")}</p>{/if}
+    {:else if date < $today}
+      <DailyCheckIn {date} />
+      {#if tags.length}<strong>{tags.join(" · ")}</strong>{/if}
+    {/if}
   {/if}
   {#if phase}<section class="card">
       <h3>
@@ -183,50 +183,6 @@
           : PHASE_META[phase].partner.gesture}
       </p>
       <button class="primary" onclick={() => (modal = "")}>Done</button>
-    {:else if modal === "Daily check-in"}
-      <p>
-        {$personal
-          ? "Choose what you noticed."
-          : "Only record what she shared."} Tap again to clear.
-      </p>
-      <strong>How did {$personal ? "you" : "she"} feel?</strong>
-      <div class="chips moods">
-        {#each moods as m, i}<button
-            aria-pressed={tags.includes(moodTag(i))}
-            class={{ chosen: tags.includes(moodTag(i)) }}
-            onclick={() => $data.toggleCheckIn($today, moodTag(i))}>{m}</button
-          >{/each}
-      </div>
-      <strong>{phase ? PHASE_META[phase].label + " · " : ""}Symptoms</strong>
-      <div class="chips">
-        {#each [...new Set( ["No symptoms", ...(phase ? symptoms[phase] : []), ...(more || !phase ? [...Object.values(symptoms).flat(), "Feeling good"] : []), ...tags.filter((t) => !t.startsWith("Mood · "))] )] as t}<button
-            aria-pressed={tags.includes(t)}
-            class={{ chosen: tags.includes(t) }}
-            onclick={() => $data.toggleCheckIn($today, t)}>{t}</button
-          >{/each}
-      </div>
-      <button class="link" onclick={() => (more = !more)}
-        >{more ? "Fewer" : "More"} symptoms</button
-      >
-      <form
-        class="row"
-        onsubmit={(e) => {
-          e.preventDefault();
-          if (tag.trim() && !tags.includes(tag.trim()))
-            $data.toggleCheckIn($today, tag.trim());
-          tag = "";
-        }}
-      >
-        <input
-          aria-label="Another feeling"
-          placeholder="Another feeling"
-          maxlength="70"
-          bind:value={tag}
-        /><button class="icon secondary" aria-label="Add feeling"
-          ><Plus /></button
-        >
-      </form>
-      <button class="primary" onclick={() => (modal = "")}>Done</button>
     {:else}
       <form
         class="stack"
@@ -257,20 +213,6 @@
 {/if}
 
 <style>
-  .moods {
-    display: grid;
-    grid-template-columns: 1.35fr repeat(4, 1fr);
-    gap: 5px;
-  }
-  .moods button {
-    padding-inline: 2px;
-    font-size: 0.875rem;
-  }
-  @media (max-width: 22rem) {
-    .moods {
-      grid-template-columns: repeat(3, 1fr);
-    }
-  }
   .hero {
     gap: 9px;
   }

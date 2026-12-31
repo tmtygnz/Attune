@@ -100,6 +100,25 @@ try {
   await shot("swipe");
   await click("Next");
   await shot("cycle");
+  await click("Previous month");
+  await click("Daily check-in");
+  await click("Okay");
+  await click("Done");
+  await click("Edit daily check-in");
+  await click("Great");
+  await click("Done");
+  await click("Edit daily check-in");
+  const moodPressed = (name) =>
+    page.getByRole("button", { name, exact: true }).getAttribute("aria-pressed");
+  assert.equal(await moodPressed("Great"), "true");
+  assert.equal(await moodPressed("Okay"), "false");
+  await click("Great");
+  await click("Done");
+  await page.getByRole("button", { name: "Daily check-in", exact: true }).waitFor();
+  await page.locator("button.link").filter({ hasText: /^Today$/ }).click();
+  await click("Edit daily check-in");
+  assert.equal(await moodPressed("Good"), "true");
+  await click("Done");
   await click("Trends");
   await text("Cramps").waitFor();
   await click("Care");
