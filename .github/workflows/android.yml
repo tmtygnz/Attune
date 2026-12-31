@@ -64,7 +64,15 @@ jobs:
           unset DEBUG_KEY
           bash gradlew --no-daemon assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../Attune-preview.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs ../Attune-preview.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs ../Attune-preview.apk > "$RUNNER_TEMP/attune-cert.txt"
+          cat "$RUNNER_TEMP/attune-cert.txt"
+      - name: Check Google login against APK signing certificate
+        run: |
+          if [[ -f android/app/google-services.json ]]; then
+            node tests/android-oauth.mjs "$RUNNER_TEMP/attune-cert.txt"
+          else
+            echo "::warning::Google login unavailable. Set ATTUNE_GOOGLE_SERVICES_JSON in repository secrets."
+          fi
       - uses: actions/upload-artifact@v6
         with:
           name: Attune-Android-${{ github.run_number }}
