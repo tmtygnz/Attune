@@ -1,5 +1,6 @@
 import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
 import type { Phase } from "../constants/theme";
+import { predictWithDochia } from "./predictor";
 
 export type PeriodLog = {
   id: string;
@@ -171,88 +172,22 @@ export function computeCycleStats(
   const isIrregular =
     settings.irregularMarked || spread > IRREGULAR_SPREAD_THRESHOLD;
 
-  // Confidence rating based on number of logged cycles and pattern stability
   let confidence: ConfidenceLevel = "Low";
   let confidenceReason =
     "Based on a single start date and standard cycle defaults.";
-
-  if (activeIntervals.length === 0) {
-    confidence = "Low";
-    confidenceReason = settings.irregularMarked
-      ? "Marked irregular with 1 logged start — showing a wider estimate window."
-      : "Cold-start estimate using standard defaults until a second cycle is logged.";
-  } else if (activeIntervals.length === 1) {
-    confidence = "Low";
-    confidenceReason =
-      "Based on 1 completed cycle. Log a few more starts to sharpen predictions.";
-  } else if (isIrregular) {
-    confidence = "Low";
-    confidenceReason = settings.irregularMarked
-      ? `Marked irregular (${shortest}–${longest} days). Showing a flexible window.`
-      : `Cycles vary by ${spread} days (${shortest}–${longest} days). Showing a wider predicted range.`;
-  } else if (activeIntervals.length >= 4 && spread <= 4) {
-    confidence = "High";
-    confidenceReason = `Consistent across ${activeIntervals.length} cycles (${shortest}–${longest} days).`;
-  } else {
-    confidence = "Moderate";
-    confidenceReason = `Based on ${activeIntervals.length} logged cycles (${shortest}–${longest} days).`;
-  }
 
   const latest = sorted[0];
   let nextPeriodWindow: CycleStats["nextPeriodWindow"] = null;
   let ovulationWindow: CycleStats["ovulationWindow"] = null;
 
   if (latest) {
-    const buffer =
-      activeIntervals.length === 0
-        ? settings.irregularMarked
-          ? 4
-          : 2
-        : isIrregular
-          ? Math.max(2, Math.round(stdDev))
-          : activeIntervals.length < 3
-            ? 2
-            : 1;
-
-    const minLen =
-      activeIntervals.length >= 2 && isIrregular
-        ? shortest
-        : Math.max(OUTLIER_MIN, avgCycle - buffer);
-    const maxLen =
-      activeIntervals.length >= 2 && isIrregular
-        ? longest
-        : avgCycle + buffer;
-
-    const winStart = shiftIso(latest.startDate, minLen);
-    const winEnd = shiftIso(latest.startDate, maxLen);
-    const center = shiftIso(latest.startDate, avgCycle);
-
-    const minDaysAway = diffDays(winStart, referenceDate);
-    const maxDaysAway = diffDays(winEnd, referenceDate);
-
-    let countdownLabel: string;
-    if (maxDaysAway < 0) {
-      countdownLabel = `${Math.abs(maxDaysAway)} day${Math.abs(maxDaysAway) === 1 ? "" : "s"} past predicted window`;
-    } else if (minDaysAway <= 0 && maxDaysAway >= 0) {
-      countdownLabel = "Expected window is open now";
-    } else if (minDaysAway === maxDaysAway) {
-      countdownLabel = `Expected in ${minDaysAway} day${minDaysAway === 1 ? "" : "s"}`;
-    } else {
-      countdownLabel = `Expected in ${minDaysAway}–${maxDaysAway} days`;
+    const prediction = predictWithDochia(logs, referenceDate, isIrregular);
+    if (prediction) {
+      avgCycle = prediction.averageCycleLength;
+      confidence = prediction.confidence;
+      confidenceReason = prediction.confidenceReason;
+      nextPeriodWindow = prediction.nextPeriodWindow;
     }
-
-    const label =
-      winStart === winEnd
-        ? formatShort(winStart)
-        : `${formatShort(winStart)} – ${formatShort(winEnd)}`;
-
-    nextPeriodWindow = {
-      start: winStart,
-      end: winEnd,
-      expectedCenter: center,
-      label,
-      countdownLabel,
-    };
 
     // Ovulation centered at cycleLength - 14, with ±2 day fertile/ovulation window
     const ovOffset = clamp(avgCycle - 14, avgPeriod + 1, avgCycle - 3);
@@ -295,7 +230,7 @@ type PhaseBounds = {
 function buildPhaseBounds(periodLen: number, cycleLen: number): PhaseBounds[] {
   const safeCycle = Math.max(18, cycleLen);
   const safePeriod = clamp(periodLen, 1, Math.max(1, safeCycle - 6));
-  const ovCenter = clamp(safeCycle - 14, safePeriod + 2, safeCycle - 3);
+  const ovCenter = clamp(safeCycle - 13, safePeriod + 2, safeCycle - 3);
   const ovStart = Math.max(safePeriod + 2, ovCenter - 2);
   const ovEnd = Math.min(safeCycle - 2, ovCenter + 2);
 
@@ -409,7 +344,9 @@ export function getDaySummary(
       : stats.averagePeriodLength;
 
   // For future dates beyond the latest logged cycle, wrap cleanly for prediction
-  const isFutureProjectedCycle = !nextLog && rawDay > cycleLen;
+  const overdue =
+    !nextLog && diffDays(todayIso(), anchorLog.startDate) + 1 > cycleLen;
+  const isFutureProjectedCycle = !nextLog && rawDay > cycleLen && !overdue;
   const effectiveCycleLen = isFutureProjectedCycle
     ? stats.averageCycleLength
     : Math.max(actualPeriodLen + 4, cycleLen);
