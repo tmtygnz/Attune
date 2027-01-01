@@ -1,8 +1,20 @@
 import { expect, test } from "bun:test";
 import { generateKeyPairSync, verify, sign } from "node:crypto";
 import { signRelease } from "../../scripts/ota";
-import { stageUpdate, watchLaunch } from "./updates";
+import { stageUpdate, updateNotice, watchLaunch } from "./updates";
 import { verifyRelease } from "./release";
+
+test("only newly activated OTA builds get a joke", () => {
+  const ready = { previousBundleId: null, currentBundleId: "4", rollback: false };
+  const first = updateNotice(ready);
+  expect(first?.title).toContain("Build 4");
+  expect(first?.body).toBeTruthy();
+  expect(updateNotice({ ...ready, previousBundleId: "4" })).toBeUndefined();
+  expect(updateNotice({ ...ready, currentBundleId: null })).toBeUndefined();
+  expect(updateNotice({ ...ready, rollback: true })).toBeUndefined();
+  expect(updateNotice({ ...ready, previousBundleId: "4", currentBundleId: "5" })?.body)
+    .not.toBe(first?.body);
+});
 
 const { publicKey, privateKey } = generateKeyPairSync("rsa", {
   modulusLength: 2048,

@@ -34,11 +34,42 @@ export function watchLaunch(page: Document, now = () => performance.now()) {
   };
 }
 
+const jokes = [
+  "New build, same emotional support app.",
+  "I updated myself. Please clap.",
+  "Fresh out of the oven. Mind the hot pixels.",
+  "I got a little makeover. Act surprised.",
+  "I did a software update before you could hit “Later.”",
+  "Look at me, finishing something without a reminder.",
+];
+
+export function updateNotice({
+  currentBundleId,
+  previousBundleId,
+  rollback,
+}: Awaited<ReturnType<typeof LiveUpdate.ready>>) {
+  if (rollback || !currentBundleId || currentBundleId === previousBundleId)
+    return;
+  return {
+    id: 8500,
+    title: `Attune updated · Build ${currentBundleId}`,
+    body: jokes[Number(currentBundleId) % jokes.length],
+  };
+}
+
+async function announceUpdate(notice: NonNullable<ReturnType<typeof updateNotice>>) {
+  if (!Capacitor.isPluginAvailable("LocalNotifications")) return;
+  const { LocalNotifications } = await import("@capacitor/local-notifications");
+  if ((await LocalNotifications.checkPermissions()).display === "granted")
+    await LocalNotifications.schedule({ notifications: [notice] });
+}
+
 export async function startUpdates() {
   if (!enabled) return;
   const launch = watchLaunch(document);
   try {
-    await LiveUpdate.ready();
+    const notice = updateNotice(await LiveUpdate.ready());
+    if (notice) void announceUpdate(notice).catch(() => {});
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden && performance.now() - lastCheck >= 15 * 60_000)
         void checkUpdates();
