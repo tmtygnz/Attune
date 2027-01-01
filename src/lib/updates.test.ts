@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { generateKeyPairSync, verify, sign } from "node:crypto";
 import { signRelease } from "../../scripts/ota";
-import { stageUpdate } from "./updates";
+import { stageUpdate, watchLaunch } from "./updates";
 import { verifyRelease } from "./release";
 
 const { publicKey, privateKey } = generateKeyPairSync("rsa", {
@@ -89,4 +89,25 @@ test("skip blocked, older and incompatible releases", async () => {
     }),
   ).toContain("APK");
   expect(calls).toEqual([]);
+});
+
+test("automatic reload only during an uninterrupted launch", () => {
+  const page = new EventTarget() as Document;
+  let time = 100;
+  const launch = watchLaunch(page, () => time);
+  expect(launch.canReload()).toBe(true);
+  time = 5000;
+  expect(launch.canReload()).toBe(false);
+  launch.cancel();
+  for (const event of [
+    "pointerdown",
+    "keydown",
+    "input",
+    "click",
+    "visibilitychange",
+  ]) {
+    const attempt = watchLaunch(page, () => 100);
+    page.dispatchEvent(new Event(event));
+    expect(attempt.canReload()).toBe(false);
+  }
 });

@@ -9,24 +9,64 @@ const key = import.meta.env.VITE_OTA_PUBLIC_KEY;
 export const enabled =
   Capacitor.getPlatform() === "android" && !!origin && !!key;
 export const updates = writable("Checking for updates…");
+const readyMessage = "Update ready. It will apply on the next cold start.";
 let checking = false;
+let lastCheck = -Infinity;
+
+export function watchLaunch(page: Document, now = () => performance.now()) {
+  const listeners = new AbortController();
+  const cancel = () => listeners.abort();
+  for (const event of [
+    "pointerdown",
+    "keydown",
+    "input",
+    "click",
+    "visibilitychange",
+  ]) {
+    page.addEventListener(event, cancel, {
+      capture: true,
+      signal: listeners.signal,
+    });
+  }
+  return {
+    cancel,
+    canReload: () => !listeners.signal.aborted && !page.hidden && now() < 5000,
+  };
+}
 
 export async function startUpdates() {
   if (!enabled) return;
+  const launch = watchLaunch(document);
   try {
     await LiveUpdate.ready();
-    await checkUpdates();
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && performance.now() - lastCheck >= 15 * 60_000)
+        void checkUpdates();
+    });
+    const staged = await checkUpdates();
+    if (staged && launch.canReload()) {
+      try {
+        await LiveUpdate.reload();
+      } catch {
+        updates.set(readyMessage);
+      }
+    }
   } catch {
     updates.set("Couldn’t start the updater.");
+  } finally {
+    launch.cancel();
   }
 }
 
 export async function checkUpdates() {
   if (!enabled || !origin || !key || checking) return;
   checking = true;
+  lastCheck = performance.now();
   updates.set("Checking for updates…");
   try {
-    updates.set(await stageUpdate(origin, key, LiveUpdate, App, fetch));
+    const message = await stageUpdate(origin, key, LiveUpdate, App, fetch);
+    updates.set(message);
+    return message === readyMessage;
   } catch {
     updates.set("Couldn’t update Attune. Try again later.");
   } finally {
@@ -51,8 +91,7 @@ export async function stageUpdate(
 ) {
   const current = await plugin.getCurrentBundle();
   const next = await plugin.getNextBundle();
-  if (next.bundleId && next.bundleId !== current.bundleId)
-    return "Update ready. Fully close and reopen Attune to apply it.";
+  if (next.bundleId && next.bundleId !== current.bundleId) return readyMessage;
   const response = await request(new URL("/latest.json", origin), {
     cache: "no-store",
     signal: AbortSignal.timeout(12000),
@@ -77,5 +116,5 @@ export async function stageUpdate(
     });
   }
   await plugin.setNextBundle({ bundleId });
-  return "Update ready. Fully close and reopen Attune to apply it.";
+  return readyMessage;
 }

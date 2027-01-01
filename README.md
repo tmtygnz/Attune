@@ -115,7 +115,7 @@ Until you configure OTA, GitHub Actions keeps building the preview APK. The rele
    - `VITE_OTA_URL` holds `https://PROJECT.pages.dev` with your project name and no trailing slash.
 6. Run Build APK manually on main. Download the Android artifact and install `Attune-release.apk` on both phones. Manual runs do not publish OTA updates. The first check can fail until the first main push publishes a bundle.
 
-Each successful main push publishes a signed manifest and ZIP. Attune checks on cold launch or through Settings → App updates. Fully close and reopen it to apply a download. If startup fails to report ready within 20 seconds, the plugin can restore the built-in app and block that bundle. To undo a faulty update, publish the corrected code in a new main push. Keep the workflow run number increasing.
+Each successful main push publishes a signed manifest and ZIP. Attune checks on cold launch, on return to the foreground at least 15 minutes after the previous check, or through Settings → App updates. A signed update ready within five seconds of launch applies automatically if you have not interacted with or left Attune. Otherwise it applies on the next cold launch. If startup fails to report ready within 20 seconds, the plugin can restore the built-in app and block that bundle. To undo a faulty update, publish the corrected code in a new main push. Keep the workflow run number increasing.
 
 Increment `runtime` in `src/lib/release.ts` before shipping web code that needs new native plugins, permissions or incompatible Android changes. Install the new release APK on both phones. Changing the trusted signing key or update host also requires a new APK.
 
