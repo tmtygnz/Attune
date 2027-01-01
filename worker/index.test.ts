@@ -166,3 +166,32 @@ test("Worker only relays a safe reason for a provider failure", async () => {
     globalThis.fetch = original;
   }
 });
+
+test("shared Guide refuses redirects without forwarding the key", async () => {
+  const original = globalThis.fetch;
+  const requests: [string, RequestRedirect | undefined][] = [];
+  try {
+    globalThis.fetch = Object.assign(
+      async (url: RequestInfo | URL, init?: RequestInit) => {
+        requests.push([String(url), init?.redirect]);
+        return Response.redirect("https://example.invalid/", 307);
+      },
+      original,
+    );
+    const result = await chat(
+      "sk-or-test",
+      JSON.stringify({
+        model: "openrouter/free",
+        messages: [{ role: "user", content: "hello" }],
+      }),
+    );
+    expect(requests).toEqual([
+      ["https://openrouter.ai/api/v1/chat/completions", "manual"],
+    ]);
+    expect(result.status).toBe(502);
+    expect(result.headers.has("location")).toBe(false);
+    expect(await result.json()).toEqual({ source: "attune", reason: "upstream" });
+  } finally {
+    globalThis.fetch = original;
+  }
+});

@@ -65,7 +65,8 @@ export async function chat(key: string, payload: unknown) {
     return guideFailure("request");
   const result = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
-    redirect: "error",
+    // This Worker compatibility date supports manual redirects. Never forward the bearer token.
+    redirect: "manual",
     headers: {
       Authorization: "Bearer " + key,
       "Content-Type": "application/json",
@@ -77,7 +78,8 @@ export async function chat(key: string, payload: unknown) {
       max_tokens: 650,
     }),
   }).catch(() => null);
-  if (!result) return guideFailure("upstream", 502);
+  if (!result || (result.status >= 300 && result.status < 400))
+    return guideFailure("upstream", 502);
   if (!result.ok) {
     const body = await result.json().catch(() => null);
     return guideFailure(
