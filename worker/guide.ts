@@ -1,3 +1,4 @@
+import { providerReason } from "../src/lib/guideErrors";
 import { freeModel } from "../src/lib/models";
 
 export async function vault(secret: string, link: string) {
@@ -32,12 +33,25 @@ export async function vault(secret: string, link: string) {
   };
 }
 
+export function guideFailure(reason: string, status = 400, source = "attune") {
+  return Response.json(
+    { source, reason },
+    { status, headers: { "Cache-Control": "no-store" } },
+  );
+}
+
 export async function chat(key: string, payload: unknown) {
-  if (typeof payload !== "string" || payload.length > 150000)
-    return new Response(null, { status: 400 });
-  const { model, messages } = JSON.parse(payload);
+  if (typeof payload !== "string") return guideFailure("request");
+  if (payload.length > 150000) return guideFailure("context", 413);
+  let data;
+  try {
+    data = JSON.parse(payload);
+  } catch {
+    return guideFailure("request");
+  }
+  const { model, messages } = data ?? {};
+  if (!freeModel(model)) return guideFailure("model");
   if (
-    !freeModel(model) ||
     !Array.isArray(messages) ||
     !messages.length ||
     messages.length > 13 ||
@@ -48,7 +62,7 @@ export async function chat(key: string, payload: unknown) {
         typeof m.content === "string",
     )
   )
-    return new Response(null, { status: 400 });
+    return guideFailure("request");
   const result = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     redirect: "error",
@@ -62,8 +76,17 @@ export async function chat(key: string, payload: unknown) {
       stream: true,
       max_tokens: 650,
     }),
-  });
-  return new Response(result.ok ? result.body : null, {
+  }).catch(() => null);
+  if (!result) return guideFailure("upstream", 502);
+  if (!result.ok) {
+    const body = await result.json().catch(() => null);
+    return guideFailure(
+      providerReason(body?.error?.message),
+      result.status,
+      "openrouter",
+    );
+  }
+  return new Response(result.body, {
     status: result.status,
     headers: {
       "Content-Type": result.headers.get("Content-Type") || "application/json",

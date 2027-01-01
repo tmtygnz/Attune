@@ -1,3 +1,4 @@
+import { providerError, responseError } from "./guideErrors";
 import { streamFetch } from "./streamFetch";
 import { algorithm } from "./guideRecords";
 export type Turn = { role: "user" | "assistant"; content: string };
@@ -49,22 +50,16 @@ export async function askGuide(
           },
           body: payload,
         });
-  if (!response.ok)
-    throw new Error(
-      response.status === 401
-        ? "Check your OpenRouter key in Settings."
-        : response.status === 429
-          ? "Free model rate limit reached. Try again later."
-          : response.status === 403
-            ? "Check your OpenRouter permissions and provider privacy settings."
-            : "Free models are unavailable. Try again later.",
-    );
+  const shared = typeof key === "function";
+  if (!response.ok) throw await responseError(response, shared);
   if (
     response.headers.get("content-type")?.includes("text/event-stream") &&
     response.body
   )
-    return readStream(response.body, onText);
-  const answer = (await response.json()).choices?.[0]?.message?.content;
+    return readStream(response.body, onText, shared);
+  const result = await response.json();
+  if (result?.error) throw providerError(result.error, shared);
+  const answer = result?.choices?.[0]?.message?.content;
   if (typeof answer !== "string" || !answer.trim())
     throw new Error("No answer received. Please try again.");
   return answer.trim();
@@ -73,6 +68,7 @@ export async function askGuide(
 export async function readStream(
   body: ReadableStream<Uint8Array>,
   onText?: (text: string) => void,
+  shared = false,
 ) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -95,7 +91,8 @@ export async function readStream(
         }
         const packet = JSON.parse(payload);
         const choice = packet.choices?.[0];
-        if (packet.error || choice?.finish_reason === "error")
+        if (packet.error) throw providerError(packet.error, shared);
+        if (choice?.finish_reason === "error")
           throw new Error("Guide lost the connection. Please retry.");
         const part = choice?.delta?.content;
         if (typeof part === "string" && part) {

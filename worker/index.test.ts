@@ -133,3 +133,36 @@ test("single-use invite, mutual link, member notification and unlink", async () 
     globalThis.fetch = original;
   }
 });
+import { chat } from "./guide";
+test("Worker only relays a safe reason for a provider failure", async () => {
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = Object.assign(
+      async () =>
+        Response.json(
+          {
+            error: {
+              message: "No endpoints match your data policy sk-or-private",
+              metadata: { raw: "private chat" },
+            },
+          },
+          { status: 404 },
+        ),
+      original,
+    );
+    const result = await chat(
+      "sk-or-test",
+      JSON.stringify({
+        model: "openrouter/free",
+        messages: [{ role: "user", content: "hello" }],
+      }),
+    );
+    expect(result.status).toBe(404);
+    expect(await result.json()).toEqual({
+      source: "openrouter",
+      reason: "privacy",
+    });
+  } finally {
+    globalThis.fetch = original;
+  }
+});

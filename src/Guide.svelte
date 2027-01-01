@@ -75,7 +75,11 @@
     if (!text || controller || !ready) return;
     const c = new AbortController();
     controller = c;
-    const timeout = setTimeout(() => c.abort(), 60000);
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      c.abort();
+    }, 60000);
     const before = turns;
     turns = [...turns, { role: "user", content: text }];
     const pending = $state.snapshot(turns);
@@ -120,11 +124,13 @@
           turns = before;
           draft = text;
         }
-        error = c.signal.aborted
-          ? "Reply stopped."
-          : e instanceof Error && e.constructor === Error && e.message
-            ? e.message
-            : "Couldn’t reach Guide. Try again.";
+        error = timedOut
+          ? "Guide timed out after 60 seconds. Try another model."
+          : c.signal.aborted
+            ? "Reply stopped."
+            : e instanceof Error && e.constructor === Error && e.message
+              ? e.message
+              : "Couldn’t reach Guide. Try again.";
         scroll();
       }
     } finally {

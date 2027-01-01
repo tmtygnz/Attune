@@ -1,4 +1,4 @@
-import { vault, chat } from "./guide";
+import { vault, chat, guideFailure } from "./guide";
 import { SignJWT, importPKCS8, createRemoteJWKSet, jwtVerify } from "jose";
 import { parseData } from "../src/lib/backup";
 import { overlay, sharedRecord } from "../src/lib/shared";
@@ -144,8 +144,15 @@ export async function handle(
       const doc = await read("guideKeys/" + link);
       if (action === "guideChat") {
         if (!doc.updateTime) fail("No shared key.");
-        const box = await vault(secret, link);
-        return chat(await box.open(val(doc, "sealed")), input.payload);
+        if (!secret) return guideFailure("config", 503);
+        let key;
+        try {
+          const box = await vault(secret, link);
+          key = await box.open(val(doc, "sealed"));
+        } catch {
+          return guideFailure("decrypt", 503);
+        }
+        return chat(key, input.payload);
       }
       const data = { owner, partner, records: val(pair, "records") };
       if (input.remove === true) {
