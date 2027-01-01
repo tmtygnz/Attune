@@ -131,6 +131,9 @@ try {
   await label("Search questions").fill("cycle");
   await click("Back to chat");
   await click("Add OpenRouter key in Settings");
+  const picker = page.getByRole("combobox", { name: "Guide model" });
+  await picker.selectOption("demo/chat:free");
+  assert.equal(await picker.locator("option").count(), 2);
   await label("OpenRouter API key").fill("sk-or-test");
   await click("Save key");
   await text("Key saved.").waitFor();
@@ -143,9 +146,9 @@ try {
   assert.ok(!raw.includes("sk-or-test"));
   await click("Close");
   await click("Back");
-  await page.route("https://openrouter.ai/**", (r) => {
+  await page.route("https://openrouter.ai/api/v1/chat/completions", (r) => {
     const body = r.request().postDataJSON();
-    assert.equal(body.model, "openrouter/free");
+    assert.equal(body.model, "demo/chat:free");
     assert.ok(body.messages[1].content.includes("Cramps"));
     return r.fulfill({
       contentType: "text/event-stream",

@@ -38,6 +38,8 @@ export async function mockCloud(page) {
     }
     const reply = (json) =>
       route.fulfill({ json, headers: { "Access-Control-Allow-Origin": "*" } });
+    if (url.href === "https://openrouter.ai/api/v1/models")
+      return reply({ data: [{ id: "demo/chat:free" }, { id: "demo/paid" }] });
     if (url.hostname === "identitytoolkit.googleapis.com") {
       if (url.pathname.endsWith(":lookup"))
         return reply({ users: [{ localId: uid, email, emailVerified: true }] });

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { enabled, updates, checkUpdates } from "./lib/updates";
   import Together from "./Together.svelte";
-  import { link } from "./lib/partners";
+  import GuideModel from "./GuideModel.svelte";
+  import { link, sharedGuide, call } from "./lib/partners";
   import Roles from "./Roles.svelte";
   import Account from "./Account.svelte";
   import { disconnect, imports } from "./lib/cloud";
@@ -50,6 +51,22 @@
       busy = false;
     }
   }
+  let shared = $derived(!!$link && $sharedGuide === $link);
+  function share(remove = false) {
+    const pair = $link;
+    const entered = key.trim();
+    if (!pair) return;
+    void execute(async () => {
+      const value = remove ? null : entered || (await readKey());
+      if (!remove && (!value || !/^sk-or-[a-zA-Z0-9_-]{1,500}$/.test(value))) {
+        message = "Enter a valid OpenRouter key.";
+        return;
+      }
+      await call("guideKey", { link: pair, remove, key: value });
+      key = "";
+      message = remove ? "Shared key removed." : "Shared key saved.";
+    });
+  }
   function save() {
     $data.updateSettings({
       name: name.trim(),
@@ -97,11 +114,12 @@
     >
     <section class="card">
       <h3>Guide · OpenRouter Free</h3>
+      <GuideModel />
       <small
         >{Capacitor.isNativePlatform()
-          ? "Your key stays in secure device storage."
-          : "Your key stays in memory until reload."} OpenRouter and its model provider
-        receive your messages.</small
+          ? "Your personal key stays in secure device storage."
+          : "Your personal key stays in memory until reload."} OpenRouter and its
+        model provider receive your messages.</small
       >
       <label class="switch-row"
         >Guide record access<input
@@ -133,6 +151,29 @@
           : "OpenRouter API key"}
         bind:value={key}
       />
+      {#if $link}
+        <small
+          >{shared
+            ? "Shared key active for both partners. It takes priority over personal keys."
+            : "Share a key to let both partners use Guide."} Shared keys are encrypted
+          in Firestore. Chats pass through Attune's server and are not saved there.
+          Either partner can replace or remove the key. Unpairing deletes it.</small
+        >
+        {#if key.trim() || (saved && !shared)}
+          <button class="primary" disabled={busy} onclick={() => share()}
+            >{shared
+              ? "Replace shared key"
+              : key.trim()
+                ? "Share key with partner"
+                : "Share saved key with partner"}</button
+          >
+        {/if}
+        {#if shared}<button
+            class="secondary"
+            disabled={busy}
+            onclick={() => share(true)}>Remove shared key</button
+          >{/if}
+      {/if}
       {#if key.trim()}<button
           class="primary"
           disabled={busy}
@@ -148,7 +189,7 @@
               key = "";
               message = "Key saved.";
             });
-          }}>Save key</button
+          }}>{$link ? "Save on this device only" : "Save key"}</button
         >{/if}
       {#if saved}<button
           disabled={busy}
@@ -159,7 +200,7 @@
               saved = false;
               key = "";
               message = "Key removed.";
-            })}>Remove key</button
+            })}>{$link ? "Remove personal key" : "Remove key"}</button
         >{/if}
       {#if message}<small role="status">{message}</small>{/if}
       <a
@@ -215,7 +256,9 @@
       <section class="card">
         <h3>App updates</h3>
         <p role="status">{$updates}</p>
-        <button class="secondary" onclick={checkUpdates}>Check for updates</button>
+        <button class="secondary" onclick={checkUpdates}
+          >Check for updates</button
+        >
       </section>
     {/if}
     <section class="card">

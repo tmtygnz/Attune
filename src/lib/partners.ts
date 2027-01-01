@@ -6,6 +6,7 @@ import { writable, get } from "svelte/store";
 import { Capacitor } from "@capacitor/core";
 import type { FirebaseApp } from "firebase/app";
 import type { PluginListenerHandle } from "@capacitor/core";
+export const sharedGuide = writable("");
 export const link = writable("");
 export const push = writable({ enabled: false, daily: false, message: "" });
 export const androidPush =
@@ -21,24 +22,8 @@ export async function call(
   action: string,
   params: Record<string, unknown> = {},
 ) {
-  const current = app,
-    origin = session;
-  if (!current || !uid) throw Error("Please sign in again.");
-  const endpoint = import.meta.env.VITE_PARTNER_WORKER_URL;
-  if (!endpoint?.startsWith("https://"))
-    throw Error(
-      "Set VITE_PARTNER_WORKER_URL and rebuild to enable partner services.",
-    );
-  const token = await getAuth(current).currentUser?.getIdToken();
-  if (!token || origin !== session) throw Error("Please sign in again.");
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer " + token,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ action, ...params }),
-  });
+  const origin = session;
+  const response = await partnerRequest(action, params);
   const result = (await response.json()) as {
     code?: string;
     expires?: number;
@@ -205,13 +190,17 @@ export async function startLive(
       const next = s.data()?.link || "";
       if (watched !== next) {
         stopPair();
+        sharedGuide.set("");
         watched = next;
         if (next)
           stopPair = onSnapshot(
             doc(db, "pairs", next),
             { includeMetadataChanges: true },
             (r) => {
-              if (!r.metadata.fromCache && session === id) refresh();
+              if (!r.metadata.fromCache && session === id && watched === next) {
+                sharedGuide.set(r.data()?.guide === "enabled" ? next : "");
+                refresh();
+              }
             },
             () => {
               if (session === id) refresh();
@@ -234,6 +223,7 @@ export function stopLive() {
   stopPair();
   handlers.forEach((h) => void h.remove());
   handlers = [];
+  sharedGuide.set("");
   link.set("");
   push.set({ enabled: false, daily: false, message: "" });
 }
@@ -252,3 +242,31 @@ cycleStore.subscribe((s, old) => {
   )
     updateMornings();
 });
+
+export async function partnerRequest(
+  action: string,
+  params: Record<string, unknown>,
+  signal?: AbortSignal,
+) {
+  const current = app,
+    origin = session;
+  if (!current || !uid) throw Error("Please sign in again.");
+  const endpoint = import.meta.env.VITE_PARTNER_WORKER_URL;
+  if (!endpoint?.startsWith("https://"))
+    throw Error(
+      "Set VITE_PARTNER_WORKER_URL and rebuild to enable partner services.",
+    );
+  const token = await getAuth(current).currentUser?.getIdToken();
+  if (!token || origin !== session) throw Error("Please sign in again.");
+  const response = await fetch(endpoint, {
+    method: "POST",
+    signal,
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ action, ...params }),
+  });
+  if (origin !== session) throw Error("Account changed.");
+  return response;
+}

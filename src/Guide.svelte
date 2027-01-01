@@ -3,7 +3,8 @@
   import { ArrowUp, Square } from "@lucide/svelte";
   import { marked } from "marked";
   import DOMPurify from "dompurify";
-  import { readAccess, readKey } from "./lib/credentials";
+  import { link, sharedGuide, partnerRequest } from "./lib/partners";
+  import { readAccess, readKey, readModel } from "./lib/credentials";
   import { askGuide, type Turn } from "./lib/openRouter";
   import { guideRecords } from "./lib/guideRecords";
   import { cycleStore } from "./lib/storage";
@@ -11,8 +12,10 @@
   import { personal } from "./lib/state";
   import { GUIDE, myQuestions } from "./content";
   let { settings }: { settings: () => void } = $props();
-  let ready = $state(false),
-    access = $state(false),
+  let shared = $derived(!!$link && $sharedGuide === $link);
+  let local = $state(false);
+  let ready = $derived(local || shared);
+  let access = $state(false),
     offline = $state(false),
     draft = $state(""),
     query = $state(""),
@@ -53,7 +56,7 @@
   onMount(() => {
     Promise.all([readKey(), readAccess()])
       .then(([key, a]) => {
-        ready = !!key;
+        local = !!key;
         access = a;
       })
       .catch(() => (error = "Check your key in Settings."));
@@ -80,8 +83,14 @@
     draft = "";
     scroll();
     try {
-      const [key, allowed] = await Promise.all([readKey(), readAccess()]);
-      if (!key || c.signal.aborted) throw Error();
+      const pair = shared ? $link : "";
+      const [key, allowed, model] = await Promise.all([
+        pair ? null : readKey(),
+        readAccess(),
+        readModel(),
+      ]);
+      if ((!key && !pair) || c.signal.aborted || (pair && pair !== $link))
+        throw Error();
       access = allowed;
       const snapshot = allowed
         ? guideRecords(cycleStore.getState(), todayIso())
@@ -94,12 +103,15 @@
         if (nearEnd) scroll();
       }
       const answer = await askGuide(
-        key,
+        key ||
+          ((payload, signal) =>
+            partnerRequest("guideChat", { link: pair, payload }, signal)),
         pending,
         c.signal,
         snapshot,
         render,
         allowed ? $personal : undefined,
+        model,
       );
       render(answer);
     } catch (e) {
@@ -166,7 +178,8 @@
     {#if !turns.length}
       <h2>What’s on your mind?</h2>
       <small
-        >OpenRouter and a free model provider receive this chat. {access
+        >{shared ? "Using your shared key via Attune's server. " : ""}OpenRouter
+        and a free model provider receive this chat. {access
           ? "Your latest records are included."
           : "Record access is off."} Leaving Guide clears this conversation.</small
       >

@@ -1,3 +1,4 @@
+import { vault, chat } from "./guide";
 import { SignJWT, importPKCS8, createRemoteJWKSet, jwtVerify } from "jose";
 import { parseData } from "../src/lib/backup";
 import { overlay, sharedRecord } from "../src/lib/shared";
@@ -71,6 +72,7 @@ export async function handle(
   input: Record<string, string | boolean>,
   project: string,
   bearer: string,
+  secret = "",
 ) {
   const root = "projects/" + project + "/databases/(default)/documents";
   const url = "https://firestore.googleapis.com/v1/";
@@ -124,7 +126,12 @@ export async function handle(
   }
   const me = await read("users/" + uid),
     link = val(me, "link");
-  if (action === "unlink" || action === "notify") {
+  if (
+    action === "unlink" ||
+    action === "notify" ||
+    action === "guideKey" ||
+    action === "guideChat"
+  ) {
     if (!link || link !== input.link)
       fail("Link changed. Refresh and try again.");
     const pair = await read("pairs/" + link),
@@ -133,7 +140,32 @@ export async function handle(
     if (!owner || !partner || ![owner, partner].includes(uid))
       fail("Link ended.");
     const target = uid === owner ? partner : owner;
+    if (action === "guideKey" || action === "guideChat") {
+      const doc = await read("guideKeys/" + link);
+      if (action === "guideChat") {
+        if (!doc.updateTime) fail("No shared key.");
+        const box = await vault(secret, link);
+        return chat(await box.open(val(doc, "sealed")), input.payload);
+      }
+      const data = { owner, partner, records: val(pair, "records") };
+      if (input.remove === true) {
+        remove(doc);
+        save(pair, data);
+      } else {
+        if (
+          typeof input.key !== "string" ||
+          !/^sk-or-[a-zA-Z0-9_-]{1,500}$/.test(input.key)
+        )
+          fail("Invalid key.");
+        const box = await vault(secret, link);
+        save(doc, { sealed: await box.seal(input.key) });
+        save(pair, { ...data, guide: "enabled" });
+      }
+      await commit();
+      return {};
+    }
     if (action === "unlink") {
+      remove(await read("guideKeys/" + link));
       const other = await read("users/" + target);
       if (val(other, "link") !== link) fail("Link changed.");
       const [a, b] = uid === owner ? [me, other] : [other, me];
@@ -276,7 +308,10 @@ export async function handle(
   return {};
 }
 export default {
-  async fetch(req: Request, env: { FIREBASE_SERVICE_ACCOUNT: string }) {
+  async fetch(
+    req: Request,
+    env: { FIREBASE_SERVICE_ACCOUNT: string; GUIDE_ENCRYPTION_KEY?: string },
+  ) {
     const headers = {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Headers": "authorization,content-type",
@@ -306,9 +341,19 @@ export default {
       )
         return reply({ error: "Sign in again." }, 401);
       const input = (await req.json()) as Record<string, string | boolean>;
-      return reply(
-        await handle(auth.payload.sub, input, a.project_id, await access(a)),
+      const result = await handle(
+        auth.payload.sub,
+        input,
+        a.project_id,
+        await access(a),
+        env.GUIDE_ENCRYPTION_KEY,
       );
+      if (result instanceof Response) {
+        for (const [name, value] of Object.entries(headers))
+          result.headers.set(name, value);
+        return result;
+      }
+      return reply(result);
     } catch (e) {
       return e instanceof Problem
         ? reply({ error: e.message }, 400)

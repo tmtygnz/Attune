@@ -47,7 +47,7 @@ Run bun run sync to rebuild and copy the site into Android. Local Android compil
 
 ## Data and Guide
 
-Periods and check-ins use Capacitor Preferences. The Android API key uses secure storage. The browser keeps its key in memory until reload. Configure the key in Settings. Enable Guide record access only with permission. Each request then includes recent periods, check-ins including custom entries, and a fresh forecast. Leaving Guide clears the conversation on this device. OpenRouter and model providers process sent messages separately.
+Periods and check-ins use Capacitor Preferences. Personal keys use Android secure storage or browser memory until reload. Configure the key in Settings. Enable Guide record access only with permission. Each request then includes recent periods, check-ins including custom entries, and a fresh forecast. Leaving Guide clears the conversation on this device. OpenRouter and model providers process sent messages separately.
 
 Phase and mood estimates are uncertain. Hormone curves are illustrative. Do not use forecasts for contraception.
 
@@ -96,6 +96,12 @@ Set the public HTTPS workers.dev URL from deploy as the GitHub Actions repositor
 2. On a second account, use I have an invite code during setup or My partner’s cycle in Settings. Both can edit cycle details, notes and check-ins in pairs/{id}. Each device computes the forecasts. Themes, Care lists and Guide credentials stay separate. Concurrent edits can require a choice in Account & sync.
 3. Each Android device can enable notifications and optionally morning forecasts. Open Care → For my partner → Send notification. Sent means Firebase accepted the request. Verify receipt on the other device. Android schedules seven local forecasts around 8 am, refreshing on app open and record changes. Open weekly to renew. Closed apps can show older estimates. Sparse histories trigger a check-in reminder. Messages and estimates can appear on lock screens.
 4. Either person can disconnect in Settings. This removes the shared document and returns its history to the cycle owner. The partner resumes their previous tracker. Disconnect before deleting a cloud account. Previously exported copies and offline devices cannot be remotely erased.
+
+## Shared Guide access
+
+In Settings > Guide, either linked partner can share a new or saved key. Sharing is explicit. The shared key takes priority until either member removes it or unpairs. Personal keys remain available as a fallback. Each account chooses its own free model per device. Automatic uses OpenRouter's free router.
+
+The Worker requires a stable GUIDE_ENCRYPTION_KEY secret (32 random bytes encoded as base64). Set it once using Wrangler secret put. Replacing it makes existing shared keys unreadable. Keep guideKeys/{pairId} inaccessible to client reads and writes as in the default Firestore rules. The pair document exposes only availability. The Worker authenticates each request, decrypts the key for that pair and forwards the chat and any permitted records to OpenRouter. It does not save messages in Firestore. Both partners use the same provider quota. Review provider logging settings before sharing.
 
 ## Enable Android updates without Google Play
 
