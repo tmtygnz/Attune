@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SettingsGroup from "./SettingsGroup.svelte";
+  import { enabled, updateAlerts, toggleUpdateAlerts } from "./lib/updates";
   import { Link2, Bell, Check } from "@lucide/svelte";
   import { personal } from "./lib/state";
   import { sync, cloud } from "./lib/cloud";
@@ -19,6 +21,7 @@
     busy = $state(false),
     status = $state(""),
     confirm = $state(false);
+  let alertError = $state("");
   let timer: ReturnType<typeof setTimeout>;
   onDestroy(() => clearTimeout(timer));
   const clean = $derived(code.replace(/[\s-]/g, "").toUpperCase());
@@ -34,6 +37,8 @@
     busy = true;
     status = "";
     try {
+      alertError = "";
+      if (action === "updates") return await toggleUpdateAlerts();
       if (action === "enable" || action === "daily") {
         if (action === "daily") await toggleDaily();
         else await notifications(!$push.enabled);
@@ -59,14 +64,23 @@
         await sync();
       }
     } catch (e) {
-      status = e instanceof Error ? e.message : "Try again.";
+      const reason = e instanceof Error ? e.message : "Try again.";
+      if (["updates", "enable", "daily"].includes(action)) alertError = reason;
+      else status = reason;
     } finally {
       busy = false;
     }
   }
 </script>
 
-{#if !setup || !$link}
+{#if setup}
+  {#if !$link}{@render partner()}{/if}
+{:else}
+  <SettingsGroup title="Partner" icon={Link2} hint={$link ? "Linked" : ""}>
+    {@render partner()}
+  </SettingsGroup>
+{/if}
+{#snippet partner()}
   <section class="card together">
     {#if $link}
       <h3><Check /> Linked with your partner</h3>
@@ -141,10 +155,9 @@
     {/if}
     {#if status}<small role="status">{status}</small>{/if}
   </section>
-{/if}
+{/snippet}
 {#if !setup}
-  <section class="card">
-    <h3><Bell /> Notifications</h3>
+  <SettingsGroup title="Notifications" icon={Bell}>
     {#if androidPush}
       <small
         >Partner messages and optional forecasts may appear on your lock screen.</small
@@ -177,12 +190,20 @@
         >Around 8 am local time, look ahead to today and the next two days. Open
         Attune weekly to renew alerts.</small
       >{/if}{#if localAlerts || androidPush}
-      <small role="status">{$push.message}</small>
+      {#if enabled && localAlerts}
+        <label class="switch-row">App update alerts<input type="checkbox" role="switch"
+          disabled={busy} checked={$updateAlerts} onchange={(e) => {
+            e.currentTarget.checked = $updateAlerts;
+            void run("updates");
+          }} /></label>
+        <small>Get a notification after Attune updates on this phone.</small>
+      {/if}
+      {#if alertError || $push.message}<small role="status">{alertError || $push.message}</small>{/if}
     {:else}<small
         >Enable partner messages and morning forecasts in Settings on your
         Android phone.</small
       >{/if}
-  </section>
+  </SettingsGroup>
 {/if}
 
 <style>

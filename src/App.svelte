@@ -1,6 +1,6 @@
 <script lang="ts">
   import { link } from "./lib/partners";
-  import { startUpdates } from "./lib/updates";
+  import { startUpdates, updateReady, celebration } from "./lib/updates";
   import Garden from "./Garden.svelte";
   import Account from "./Account.svelte";
   import { cloud, signedIn, checking, startSync } from "./lib/cloud";
@@ -8,6 +8,7 @@
   import { App as NativeApp } from "@capacitor/app";
   import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
   import {
+    X,
     Sun,
     CalendarDays,
     Heart,
@@ -57,7 +58,9 @@
     sub = "";
     main?.scrollTo(0, 0);
   }
+  let guideOpen = $state(false);
   function open(page: string, date = "") {
+    guideOpen = false;
     sub = page;
     historyDate = date;
     main?.scrollTo(0, 0);
@@ -137,8 +140,8 @@
           ][tab]}
       </h1>
       {#if !sub}<button
-          class="icon"
-          aria-label="Settings"
+          class={["icon", { pending: $updateReady }]}
+          aria-label={$updateReady ? "Settings, update ready" : "Settings"}
           onclick={() => open("Settings")}
           ><SlidersHorizontal size={21} /></button
         >{/if}
@@ -148,11 +151,19 @@
       >{/if}
     <main bind:this={main} class={{ chat: tab === 3 && !sub }}>
       {#key $link}{#if sub === "Settings" || sub === "Restore"}<Settings
+            {guideOpen}
             restoreOnly={sub === "Restore"}
             finish={() => go(0)}
           />
         {:else if sub === "Past periods"}<History initial={historyDate} />
-        {:else if tab === 0}<Today
+        {:else if tab === 0}
+          {#if $celebration}
+            <aside class="card row celebration" role="status">
+              <div><strong>{$celebration.title}</strong><p>{$celebration.body}</p></div>
+              <button class="icon" aria-label="Dismiss update" onclick={() => celebration.set(undefined)}><X /></button>
+            </aside>
+          {/if}
+          <Today
             bind:this={dayView}
             history={() => open("Past periods")}
           />
@@ -160,7 +171,7 @@
             history={(date = "") => open("Past periods", date)}
           />
         {:else if tab === 2}<Care />
-        {:else}<Guide settings={() => open("Settings")} />{/if}{/key}
+        {:else}<Guide settings={() => { open("Settings"); guideOpen = true; }} />{/if}{/key}
     </main>
     {#if $data.settings.onboarded}
       <nav aria-label="Main">
@@ -184,6 +195,21 @@
 </div>
 
 <style>
+  .pending { position: relative; }
+  .pending::after {
+    content: "";
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 9px;
+    height: 9px;
+    background: var(--accent);
+    border: 2px solid var(--card);
+    border-radius: 50%;
+  }
+  .celebration { flex-direction: row; margin-bottom: 14px; }
+  .celebration strong { color: var(--accent); }
+  .celebration p { margin-top: 4px; }
   .welcome {
     min-height: 80dvh;
     display: grid;

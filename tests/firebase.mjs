@@ -85,16 +85,20 @@ try {
     await page.getByLabel("Her name", { exact: true }).inputValue(),
     "Remote",
   );
+  await click("Partner");
   await field("Invite code", "1234 5678 90ab cdef");
   await click("Link accounts");
+  await click("Partner Linked");
   await page.getByText("Linked with your partner").waitFor();
   const profile = page.getByLabel("Her name", { exact: true });
   await page.waitForTimeout(350);
   assert.equal(await profile.inputValue(), "Linked");
   await page.reload();
   await click("Settings");
+  await click("Partner Linked");
   await click("Disconnect");
   await click("Disconnect now");
+  await click("Partner");
   await page.getByLabel("Invite code").waitFor();
   assert.equal(await profile.inputValue(), "Remote");
   await click("Account & sync " + email);

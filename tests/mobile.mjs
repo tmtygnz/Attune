@@ -140,6 +140,7 @@ try {
   await label("Guide record access").click();
   await page.waitForTimeout(200);
   await label("Dark mode").click();
+  await click("Data & privacy");
   await click("Export backup");
   raw = await label("Backup").inputValue();
   assert.equal(JSON.parse(raw).payload.settings.name, "Mia");
@@ -169,7 +170,18 @@ try {
   await shot("small");
   await page.reload();
   await text("Edit daily check-in").waitFor();
+  await page.evaluate(() => window.dispatchEvent(new Event("fixture-ready")));
+  await click("Settings, update ready");
+  await shot("update-ready");
+  await click("Update now");
+  await page.getByText(/Couldn’t restart/).waitFor();
+  await click("Later");
+  await click("Back");
+  await page.evaluate(() => window.dispatchEvent(new Event("fixture-installed")));
+  await click("Dismiss update");
   await click("Settings");
+  await shot("settings-dark");
+  await click("Data & privacy");
   await click("Delete all data");
   await click("Yes, delete");
   fixture.raw = "";
@@ -180,6 +192,7 @@ try {
   await click("Replace records");
   await text("Edit daily check-in").waitFor();
   await click("Settings");
+  await click("Cycle & profile");
   await click("My cycle");
   await click("Back");
   await click("Edit daily check-in");

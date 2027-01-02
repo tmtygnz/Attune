@@ -1,7 +1,7 @@
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { LiveUpdate } from "@capawesome/capacitor-live-update";
-import { writable } from "svelte/store";
+import { writable, get } from "svelte/store";
 import { verifyRelease, runtime } from "./release";
 
 const origin = import.meta.env.VITE_OTA_URL;
@@ -9,8 +9,39 @@ const key = import.meta.env.VITE_OTA_PUBLIC_KEY;
 export const enabled =
   Capacitor.getPlatform() === "android" && !!origin && !!key;
 export const updates = writable("Checking for updates…");
-const readyMessage = "Update ready. It will apply on the next cold start.";
-let checking = false;
+const readyMessage = "Update ready. Restart Attune to apply it.";
+export const updateReady = writable(false);
+export const installedBuild = writable("");
+export const celebration = writable<ReturnType<typeof updateNotice>>();
+export const restarting = writable(false);
+export const checkingUpdate = writable(false);
+const alertKey = "attune.updateAlerts";
+export const updateAlerts = writable(false);
+
+export async function toggleUpdateAlerts() {
+  const next = !get(updateAlerts);
+  if (next) {
+    const { LocalNotifications } = await import("@capacitor/local-notifications");
+    if ((await LocalNotifications.requestPermissions()).display !== "granted")
+      throw Error("Allow notifications in Android settings.");
+  }
+  localStorage.setItem(alertKey, String(next));
+  updateAlerts.set(next);
+}
+
+export async function applyUpdate() {
+  if (!get(updateReady) || get(restarting)) return;
+  restarting.set(true);
+  try {
+    const { waitForSave } = await import("./storage");
+    await waitForSave();
+    await LiveUpdate.reload();
+  } catch {
+    updates.set("Couldn’t restart. Check that changes are saved and try again.");
+  } finally {
+    restarting.set(false);
+  }
+}
 let lastCheck = -Infinity;
 
 export function watchLaunch(page: Document, now = () => performance.now()) {
@@ -57,10 +88,12 @@ export function updateNotice({
   };
 }
 
-async function announceUpdate(notice: NonNullable<ReturnType<typeof updateNotice>>) {
+async function announceUpdate(notice: ReturnType<typeof updateNotice>) {
   if (!Capacitor.isPluginAvailable("LocalNotifications")) return;
   const { LocalNotifications } = await import("@capacitor/local-notifications");
-  if ((await LocalNotifications.checkPermissions()).display === "granted")
+  const allowed = (await LocalNotifications.checkPermissions()).display === "granted";
+  updateAlerts.set(allowed && localStorage.getItem(alertKey) !== "false");
+  if (notice && get(updateAlerts))
     await LocalNotifications.schedule({ notifications: [notice] });
 }
 
@@ -68,8 +101,11 @@ export async function startUpdates() {
   if (!enabled) return;
   const launch = watchLaunch(document);
   try {
-    const notice = updateNotice(await LiveUpdate.ready());
-    if (notice) void announceUpdate(notice).catch(() => {});
+    const ready = await LiveUpdate.ready();
+    installedBuild.set(ready.currentBundleId ?? (await App.getInfo()).build);
+    const notice = updateNotice(ready);
+    celebration.set(notice);
+    void announceUpdate(notice).catch(() => {});
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden && performance.now() - lastCheck >= 15 * 60_000)
         void checkUpdates();
@@ -90,18 +126,19 @@ export async function startUpdates() {
 }
 
 export async function checkUpdates() {
-  if (!enabled || !origin || !key || checking) return;
-  checking = true;
+  if (!enabled || !origin || !key || get(checkingUpdate) || get(updateReady)) return;
+  checkingUpdate.set(true);
   lastCheck = performance.now();
   updates.set("Checking for updates…");
   try {
     const message = await stageUpdate(origin, key, LiveUpdate, App, fetch);
     updates.set(message);
+    updateReady.set(message === readyMessage);
     return message === readyMessage;
   } catch {
     updates.set("Couldn’t update Attune. Try again later.");
   } finally {
-    checking = false;
+    checkingUpdate.set(false);
   }
 }
 

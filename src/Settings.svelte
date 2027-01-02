@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { enabled, updates, checkUpdates } from "./lib/updates";
+  import SettingsGroup from "./SettingsGroup.svelte";
+  import { CalendarDays, MessageCircle, Download, Database } from "@lucide/svelte";
+  import { enabled, updates, checkUpdates, checkingUpdate, updateReady, installedBuild, applyUpdate, restarting } from "./lib/updates";
   import Together from "./Together.svelte";
   import GuideModel from "./GuideModel.svelte";
   import { link, sharedGuide, call } from "./lib/partners";
@@ -12,7 +14,8 @@
   import { parseData, snapshot } from "./lib/backup";
   import { readAccess, saveAccess, readKey, storeKey } from "./lib/credentials";
   import Sheet from "./Sheet.svelte";
-  let { restoreOnly, finish }: { restoreOnly: boolean; finish: () => void } =
+  let later = $state(false);
+  let { guideOpen, restoreOnly, finish }: { guideOpen: boolean; restoreOnly: boolean; finish: () => void } =
     $props();
   let name = $state(""),
     length = $state(28),
@@ -102,7 +105,61 @@
 
 <div class="stack">
   {#if !restoreOnly}
-    <Account /><Together />{#if !$link}<Roles compact />{/if}
+    {#if $updateReady && !later}
+      <section class="card" aria-label="Update ready">
+        <h3>A little upgrade is ready</h3>
+        <p>I’ve been working on myself. Again.</p>
+        {@render restart()}
+        <button class="link" disabled={$restarting} onclick={() => later = true}>Later</button>
+      </section>
+    {/if}
+    <Account />
+    <Together />
+    <SettingsGroup title="Cycle & profile" icon={CalendarDays}>
+      {#if !$link}<Roles compact />{/if}
+    <form
+      class="card"
+      onsubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <label
+        >{$data.settings.role === "self" ? "Your name" : "Her name"}<input
+          required
+          maxlength="40"
+          bind:value={name}
+        /></label
+      >
+      <label
+        >Typical cycle length in days<input
+          required
+          type="number"
+          min="18"
+          max="60"
+          bind:value={length}
+        /></label
+      >
+      <label
+        >Typical period length in days<input
+          required
+          type="number"
+          min="1"
+          max="14"
+          bind:value={duration}
+        /></label
+      >
+      <label class="switch-row"
+        >Irregular cycles<input
+          type="checkbox"
+          role="switch"
+          bind:checked={irregular}
+        /></label
+      >
+      <button class="primary" disabled={!name.trim()}>Save changes</button>
+      {#if profile && $data.saveStatus === "saved"}<small>{profile}</small>{/if}
+    </form>
+    </SettingsGroup>
     <label class="card switch-row"
       >Dark mode<input
         type="checkbox"
@@ -112,8 +169,9 @@
           $data.setTheme(e.currentTarget.checked ? "dark" : "light")}
       /></label
     >
+    <SettingsGroup title="Guide" icon={MessageCircle} initial={guideOpen}>
     <section class="card">
-      <h3>Guide · OpenRouter Free</h3>
+      <h3>OpenRouter Free</h3>
       <GuideModel />
       <small
         >{Capacitor.isNativePlatform()
@@ -210,57 +268,18 @@
         rel="noreferrer">Manage OpenRouter keys ↗</a
       >
     </section>
-    <form
-      class="card"
-      onsubmit={(e) => {
-        e.preventDefault();
-        save();
-      }}
-    >
-      <label
-        >{$data.settings.role === "self" ? "Your name" : "Her name"}<input
-          required
-          maxlength="40"
-          bind:value={name}
-        /></label
-      >
-      <label
-        >Typical cycle length in days<input
-          required
-          type="number"
-          min="18"
-          max="60"
-          bind:value={length}
-        /></label
-      >
-      <label
-        >Typical period length in days<input
-          required
-          type="number"
-          min="1"
-          max="14"
-          bind:value={duration}
-        /></label
-      >
-      <label class="switch-row"
-        >Irregular cycles<input
-          type="checkbox"
-          role="switch"
-          bind:checked={irregular}
-        /></label
-      >
-      <button class="primary" disabled={!name.trim()}>Save changes</button>
-      {#if profile && $data.saveStatus === "saved"}<small>{profile}</small>{/if}
-    </form>
-    {#if enabled}
-      <section class="card">
-        <h3>App updates</h3>
-        <p role="status">{$updates}</p>
-        <button class="secondary" onclick={checkUpdates}
-          >Check for updates</button
-        >
-      </section>
+    </SettingsGroup>
+    {#if enabled && (!$updateReady || later)}
+      <SettingsGroup title="App updates" icon={Download} hint={$updateReady ? "Ready" : $installedBuild ? "Build " + $installedBuild : ""}>
+        {#if $updateReady}
+          {@render restart()}
+        {:else}
+          <p role="status">{$updates}</p>
+          <button class="secondary" disabled={$checkingUpdate} onclick={checkUpdates}>Check for updates</button>
+        {/if}
+      </SettingsGroup>
     {/if}
+    <SettingsGroup title="Data & privacy" icon={Database}>
     <section class="card">
       <h3>Data on this device</h3>
       <p>Backups include private records. Store them somewhere safe.</p>
@@ -289,8 +308,14 @@
       class="danger"
       onclick={() => (modal = "Delete all data?")}>Delete all data</button
     >
+    </SettingsGroup>
   {:else}{@render importForm()}{/if}
 </div>
+{#snippet restart()}
+  <small role="status">{$updates} Save any edits first.</small>
+  <button class="primary" disabled={$restarting || $data.saveStatus === "saving" || $data.saveStatus === "error"}
+    onclick={applyUpdate}>{$restarting ? "Restarting…" : "Update now"}</button>
+{/snippet}
 {#snippet importForm()}
   <div class="stack">
     <p>
